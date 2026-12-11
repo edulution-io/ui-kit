@@ -22,14 +22,17 @@ export { Avatar, AvatarImage, AvatarFallback } from './components/Avatar';
 export type { AvatarProps, AvatarImageProps, AvatarFallbackProps } from './components/Avatar';
 
 /**
- * Badge – A styled label component with variant support for status indicators and tags. It has a fixed height and
- * never grows past its container: text children are truncated with an ellipsis and keep the full text as `title`.
+ * Badge – A styled label component with variant support for status indicators and tags. It has a fixed height, set
+ * by `size` (`default` 36px, `sm` 24px with smaller text), and never grows past its container: text children are
+ * truncated with an ellipsis and keep the full text as `title`.
  */
 export { Badge, badgeVariants } from './components/Badge';
-export type { BadgeProps, BadgeVariant } from './components/Badge';
+export type { BadgeProps, BadgeSize, BadgeVariant } from './components/Badge';
 
 /**
- * Chip – A compact, clickable inline chip/tag button (e.g. for copyable values like email addresses).
+ * Chip – A compact, clickable inline chip/tag button (e.g. for copyable values like email addresses). `selected`
+ * fills it with the primary colour; the ARIA state (`aria-pressed`, `aria-checked`) stays with the caller.
+ * `asChild` renders the chip styles on its child instead, e.g. a `<span>` for a static, non-interactive chip.
  */
 export { Chip, chipVariants } from './components/Chip';
 export type { ChipProps, ChipVariant } from './components/Chip';
@@ -91,7 +94,9 @@ export type {
 } from './components/Command';
 
 /**
- * Button – A customizable button component with multiple style variants.
+ * Button – A customizable button component with multiple style variants. `size="icon-sm"` is a 32px square icon
+ * button. `isLoading` disables the button, sets `aria-busy` and shows a small spinner before the label (instead of the
+ * icon on `icon`/`icon-sm` sizes); it is ignored with `asChild`.
  */
 export { Button, buttonVariants } from './components/Button';
 export type { ButtonProps, ButtonVariant } from './components/Button';
@@ -216,12 +221,14 @@ export type { AddCardProps } from './components/AddCard';
  * and an optional trailing `label` caption. The `size` prop (`sm`, `md`, `lg`) picks
  * the scale: `sm` for dense tiles placing several stats side by side, `md` for a
  * card-sized stat and `lg` for a hero-sized one. All content is supplied via props,
- * so the component stays i18n- and data-source-agnostic. Used by the conference
- * cards and the dashboard quota card. The matching `StatValueProps` and
- * `StatValueSize` types are exported.
+ * so the component stays i18n- and data-source-agnostic. `valueClassName` tones the
+ * value (e.g. a status colour). `labelPosition="top"` puts the label above the value
+ * as a small uppercase kicker instead of after it. Used by the conference
+ * cards and the dashboard quota card. The matching `StatValueProps`,
+ * `StatValueSize` and `StatValueLabelPosition` types are exported.
  */
 export { default as StatValue } from './components/StatValue';
-export type { StatValueProps, StatValueSize } from './components/StatValue';
+export type { StatValueLabelPosition, StatValueProps, StatValueSize } from './components/StatValue';
 
 /**
  * ItemList – A compact list of named items used in confirmation and warning dialogs. Supports a
@@ -386,10 +393,20 @@ export type {
  * `maxColumns` (default 3) that slides along with the active step; on narrow screens or with `layout="steps"`
  * one step renders at a time. The step rail in the header
  * shows progress, each step's `pickLabel` and, on a finished step, its `pickIcon` instead of a check mark; the footer carries back/next, an optional submit and the
- * active step's `secondaryAction`. State stays with the caller: pass `steps` with `isComplete` and `render`,
+ * active step's `secondaryAction`. While one step renders at a time, a polite live region announces the active step's
+ * `title`, so a screen reader hears where Next, Back or the rail led; `labels.stepAnnouncement(title, position, total)`
+ * words that announcement with the step's position in the flow.
+ * `titleSize="large"` draws the title bigger and bolder in every shell, for a wizard whose title is the headline of the
+ * surface; the default is `"default"`. State stays with the caller: pass `steps` with `isComplete` and `render`,
  * plus `activeStepId`/`onActiveStepChange`. Render it inline, as a dialog via `as="dialog"`, or via `as="adaptive"`
  * as that dialog on wide screens and as a bottom sheet on narrow ones, both with `isOpen`/`onClose` and a required
- * `title`, which names the dialog for a screen reader. Labels are pre-translated strings.
+ * `title`, which names the dialog for a screen reader. Labels are pre-translated strings, and `stepAnnouncement` returns one. With `submitsOnEnter`, Enter
+ * submits whenever the submit button is shown and enabled; Enter on an element that acts on Enter itself (a button,
+ * a link, a `role="button"` row) stays with that element. The dialog stays clear of space an app reserves on the
+ * right edge, such as a fixed sidebar that sits above dialogs: set the CSS variable `--overlay-inset-right` to that
+ * width and the dialog is centred in the remaining area; unset, it is centred on the viewport. The dialog renders in a
+ * portal on `document.body`, so the variable has to be set on `:root`, `html` or `body`; a wrapper around the component
+ * does not reach it.
  */
 export { default as SelectionWizard } from './components/SelectionWizard/SelectionWizard';
 export type {
@@ -398,6 +415,7 @@ export type {
   SelectionWizardLabels,
   SelectionWizardLayout,
   SelectionWizardShell,
+  SelectionWizardTitleSize,
   SelectionWizardSecondaryAction,
 } from './components/SelectionWizard/selectionWizardInternals';
 
@@ -448,6 +466,7 @@ export { default as useOnClickOutside } from './hooks/useOnClickOutside';
  *
  * @param anchorRef Ref to the popover's anchor/trigger element; pointer downs inside it are left to the trigger.
  * @param onDismiss Called when a pointer goes down outside the anchor and outside every popper.
+ * @param ignoredSelector Optional CSS selector whose matches also keep the popover open, e.g. dialogs the popover opens.
  */
 export { default as usePopoverOutsideDismiss } from './hooks/usePopoverOutsideDismiss';
 
@@ -496,6 +515,17 @@ export { RadioGroup, RadioGroupItem } from './components/RadioGroup';
 export type { RadioGroupProps, RadioGroupItemProps } from './components/RadioGroup';
 
 /**
+ * RadioCard – One option of a `RadioGroup` as a labelled card: the radio, a label, an optional description, a
+ * `visual` slot (an icon in the row layout, a preview on top in `layout="tile"`) and a `trailing` slot outside the
+ * label for interactive content. The selected card is highlighted through the radio's `data-[state=checked]`.
+ * `variant="plain"` drops border and padding for a bare labelled radio, `radioPosition="end"` moves the radio behind
+ * the label. `className` goes to the card; every other prop but `asChild` goes to the `RadioGroupItem`, which always
+ * renders its own radio.
+ */
+export { default as RadioCard } from './components/RadioCard';
+export type { RadioCardProps } from './components/RadioCard';
+
+/**
  * Popover – A floating panel built on Radix UI Popover primitive.
  */
 export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor } from './components/Popover';
@@ -506,9 +536,11 @@ export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor } from './compon
 export { ScrollArea, ScrollBar } from './components/ScrollArea';
 
 /**
- * Progress – A progress bar built on Radix UI Progress primitive.
+ * Progress – A progress bar built on Radix UI Progress primitive. `indicatorClassName` styles the filled part,
+ * e.g. to colour it by threshold; without it the indicator stays `bg-primary`.
  */
 export { default as Progress } from './components/Progress';
+export type { ProgressProps } from './components/Progress';
 
 /**
  * Table – Styled HTML table primitives for building data tables.
@@ -550,16 +582,26 @@ export { default as AnchorSection } from './components/AnchorSection';
 export { default as IconWithCount } from './components/IconWithCount';
 
 /**
+ * LabelledIcon – A Font Awesome icon with a name for screen readers and the same text as its tooltip. Font Awesome 7
+ * drops the `title` of `FontAwesomeIcon`, so an icon that carries meaning on its own uses this instead.
+ */
+export { default as LabelledIcon } from './components/LabelledIcon';
+
+/**
  * InputWithActionIcons – A text input with action icon buttons positioned on the right side.
- * Each action icon accepts an optional `label`, rendered as the icon button's `aria-label`.
+ * Each action icon accepts an optional `label`, rendered as the icon button's `aria-label`, and an optional stable
+ * `id` that keys its button: give one to an action whose icon changes on click, such as a show/hide toggle, so the
+ * button keeps its keyboard focus. Without an `id` the button is keyed by its icon name.
  */
 export { default as InputWithActionIcons } from './components/InputWithActionIcons';
 export type { InputWithActionIconsProps, ActionIcon } from './components/InputWithActionIcons';
 
 /**
- * WarningBox – A color-customizable warning box displaying an optional title, a description, and an optional
+ * WarningBox – A color-customizable warning box displaying an optional title, an optional description, and an optional
  * comma-separated inline file list that wraps within the box. `layout="inline"` lays it out as a single row for
- * toolbars and headers.
+ * toolbars and headers, truncating the description unless `wrapDescription` lets it wrap. `children` render below
+ * the description (full width in the block layout), `actions` such as buttons render last: centred below the content
+ * in the block layout, at the end of the row in the inline layout. `className` is merged onto the box.
  */
 export { default as WarningBox } from './components/WarningBox';
 export type { WarningBoxLayout, WarningBoxProps, WarningBoxVariant } from './components/WarningBox';
@@ -572,6 +614,8 @@ export type { CircleLoaderProps } from './components/CircleLoader';
 
 /**
  * CircularProgress – A determinate circular progress ring; pass `value` (0..1) to fill the arc (e.g. context-window usage gauges).
+ * `indicatorClassName` styles the arc (default `stroke-primary`). `children` are centred inside the ring and stay
+ * readable by screen readers; with them, the ring and its content sit in a wrapper that receives `className`.
  */
 export { default as CircularProgress } from './components/CircularProgress';
 export type { CircularProgressProps } from './components/CircularProgress';
@@ -601,7 +645,8 @@ export { default as FileSelectButton } from './components/FileSelectButton';
 export type { FileSelectButtonProps } from './components/FileSelectButton';
 
 /**
- * TextPreview – A preformatted text display with word wrapping.
+ * TextPreview – A preformatted text display with word wrapping. `data-testid` is forwarded onto the `pre`.
+ * Pass `children` instead of `content` to render formatted nodes (e.g. coloured spans) inside the same `pre`.
  */
 export { default as TextPreview } from './components/TextPreview';
 export type { TextPreviewProps } from './components/TextPreview';
@@ -655,6 +700,10 @@ export { default as CalendarDropdownCaption } from './components/CalendarDropdow
  *
  * While the field is in text-entry mode, `Escape` cancels the edit and stops propagating, so a surrounding dialog
  * stays open and keeps the input entered in it. A second `Escape` then reaches the dialog and closes it.
+ *
+ * Pass an IANA `timeZone` to show and edit the value as the wall clock in that zone instead of the browser's, including
+ * a wall clock the browser's own zone skips. An ambiguous wall clock keeps the value's current offset when it fits and
+ * otherwise resolves to the later instant; a skipped one moves past the jump by the length of the gap.
  */
 export { default as DateTimePicker } from './components/DateTimePicker';
 export type { DateTimePickerProps } from './components/DateTimePicker';
@@ -763,6 +812,9 @@ export type { MinuteButtonProps } from './components/MinuteButton';
  * name as a heading above the first option of each group and wraps that group's options in a `role="group"` the
  * heading labels. The headings follow the filtered list, so they stay correct while the user searches. An option
  * the function names no group for keeps its place without a heading.
+ *
+ * `disabled` disables the field for mouse and keyboard alike, marks the combobox `aria-disabled` and closes an open
+ * option list. A field without options stays disabled as before. It is separate from the per-option `disabled` flag.
  *
  * While the option list is open, `Escape` closes only the list and stops propagating, so a surrounding dialog stays
  * open and keeps the input entered in it. A second `Escape` then reaches the dialog and closes it. Closing the list

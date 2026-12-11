@@ -29,6 +29,7 @@ const defaultProps = () => ({
   options: TWO_OPTIONS,
   selectedVal: 'opt-1',
   handleChange: vi.fn(),
+  noResultsText: 'No results',
 });
 
 const GROUPED_OPTIONS: DropdownOptions[] = [
@@ -46,6 +47,7 @@ describe('DropdownSelect', () => {
     const openGrouped = (props = {}) => {
       render(
         <DropdownSelect
+          noResultsText="No results"
           options={GROUPED_OPTIONS}
           selectedVal=""
           handleChange={vi.fn()}
@@ -159,6 +161,7 @@ describe('DropdownSelect', () => {
     it('writes no heading at all while the caller names no group', () => {
       render(
         <DropdownSelect
+          noResultsText="No results"
           options={GROUPED_OPTIONS}
           selectedVal=""
           handleChange={vi.fn()}
@@ -175,6 +178,7 @@ describe('DropdownSelect', () => {
   it('offers the search field from the option count the caller asks for, not only from four', () => {
     render(
       <DropdownSelect
+        noResultsText="No results"
         options={[{ id: 'a', name: 'Raum A' }]}
         selectedVal=""
         handleChange={vi.fn()}
@@ -189,6 +193,7 @@ describe('DropdownSelect', () => {
   it('keeps a short list read-only while the caller leaves the threshold alone', () => {
     render(
       <DropdownSelect
+        noResultsText="No results"
         options={[{ id: 'a', name: 'Raum A' }]}
         selectedVal=""
         handleChange={vi.fn()}
@@ -372,6 +377,51 @@ describe('DropdownSelect', () => {
     expect(input).toBeDisabled();
   });
 
+  it('is not marked disabled when options exist and no disabled prop is given', () => {
+    render(<DropdownSelect {...defaultProps()} />);
+    const combobox = screen.getByRole('combobox');
+
+    expect(combobox.querySelector('input')).toBeEnabled();
+    expect(combobox).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('disables the field and does not open for disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+        disabled
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    const input = combobox.querySelector('input');
+
+    await user.click(input);
+    await user.keyboard('al');
+
+    expect(input).toBeDisabled();
+    expect(combobox).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('closes an open option list when it becomes disabled', async () => {
+    const user = userEvent.setup();
+    const props = defaultProps();
+    const { rerender } = render(<DropdownSelect {...props} />);
+    await user.click(screen.getByRole('combobox').querySelector('input'));
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    rerender(
+      <DropdownSelect
+        {...props}
+        disabled
+      />,
+    );
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
   it('uses renderLabel to transform option names', async () => {
     const user = userEvent.setup();
     const props = {
@@ -540,6 +590,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     render(
       <DropdownSelect
+        noResultsText="No results"
         options={FIVE_OPTIONS}
         selectedVal="opt-1"
         handleChange={vi.fn()}
@@ -584,7 +635,7 @@ describe('DropdownSelect', () => {
         open
         onOpenChange={onOpenChange}
       >
-        <DialogContent>
+        <DialogContent closeLabel="Close">
           <DialogTitle>Plan</DialogTitle>
           <DialogDescription>Plan</DialogDescription>
           <DropdownSelect {...defaultProps()} />
@@ -901,7 +952,7 @@ describe('DropdownSelect', () => {
         open
         onOpenChange={onOpenChange}
       >
-        <DialogContent>
+        <DialogContent closeLabel="Close">
           <DialogTitle>Command</DialogTitle>
           <input
             type="text"
@@ -953,7 +1004,7 @@ describe('DropdownSelect', () => {
           open
           onOpenChange={onOpenChange}
         >
-          <DialogContent>
+          <DialogContent closeLabel="Close">
             <DialogTitle>Title</DialogTitle>
             <DialogDescription>Description</DialogDescription>
             <DropdownSelect {...defaultProps()} />

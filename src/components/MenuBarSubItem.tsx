@@ -8,6 +8,7 @@ import * as React from 'react';
 import { useDndContext, useDroppable } from '@dnd-kit/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faChevronRight } from '@fortawesome/free-solid-svg-icons';
+import MENU_BAR_DRAWER_LABEL_CLASSES from '../constants/menuBarDrawerLabelClasses';
 import cn from '../utils/cn';
 import sumChildBadges from '../utils/sumChildBadges';
 import { Button } from './Button';
@@ -30,7 +31,8 @@ interface MenuBarSubItemProps {
   onDrillDown?: (itemId: string) => void;
   aggregateChildBadges?: boolean;
   isVisible?: boolean;
-  itemActionsLabel?: string;
+  itemActionsLabel: string;
+  badgeLabel: (count: number) => string;
 }
 
 const MenuBarSubItem: React.FC<MenuBarSubItemProps> = ({
@@ -46,7 +48,8 @@ const MenuBarSubItem: React.FC<MenuBarSubItemProps> = ({
   onDrillDown,
   aggregateChildBadges = false,
   isVisible = true,
-  itemActionsLabel = 'Actions',
+  itemActionsLabel,
+  badgeLabel,
 }) => {
   const hasChildren = (item.children?.length ?? 0) > 0;
   const contextActions = item.contextActions ?? [];
@@ -126,11 +129,11 @@ const MenuBarSubItem: React.FC<MenuBarSubItemProps> = ({
           style={{ paddingLeft }}
         >
           <span className="mr-2 w-4 shrink-0">{item.icon}</span>
-          <span className="flex-1 truncate text-left">{item.label}</span>
+          <span className={cn('flex-1 truncate text-left', MENU_BAR_DRAWER_LABEL_CLASSES)}>{item.label}</span>
           {displayedBadge > 0 && (
             <CountBadge
               count={displayedBadge}
-              aria-label={`${displayedBadge} unread`}
+              aria-label={badgeLabel(displayedBadge)}
               className="ml-2"
             />
           )}
@@ -164,7 +167,7 @@ const MenuBarSubItem: React.FC<MenuBarSubItemProps> = ({
         <div
           id={childrenId}
           role="region"
-          aria-label={`${item.label} sections`}
+          aria-label={item.label}
           className={cn(
             'grid',
             !isDragActive && 'transition-all duration-200 ease-in-out',
@@ -188,6 +191,7 @@ const MenuBarSubItem: React.FC<MenuBarSubItemProps> = ({
                 aggregateChildBadges={aggregateChildBadges}
                 isVisible={isVisible && isExpanded}
                 itemActionsLabel={itemActionsLabel}
+                badgeLabel={badgeLabel}
               />
             ))}
           </div>

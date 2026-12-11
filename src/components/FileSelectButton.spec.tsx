@@ -18,6 +18,49 @@ describe('FileSelectButton', () => {
     vi.clearAllMocks();
   });
 
+  it('describes the file input with the given help text', () => {
+    render(
+      <>
+        <p id="upload-help">Help</p>
+        <FileSelectButton
+          {...defaultProps}
+          chooseText="Choose"
+          aria-describedby="upload-help"
+        />
+      </>,
+    );
+
+    const input = screen.getByLabelText('Choose');
+    expect(input).toHaveAttribute('aria-describedby', 'upload-help');
+    expect(input).toHaveAccessibleDescription('Help');
+  });
+
+  it('shows a focus ring on the button when the hidden file input takes keyboard focus', () => {
+    render(
+      <FileSelectButton
+        {...defaultProps}
+        chooseText="Choose"
+      />,
+    );
+
+    const input = screen.getByLabelText('Choose');
+    const label = screen.getByText('Choose');
+    expect(input).toHaveClass('peer');
+    expect(input.nextElementSibling).toBe(label);
+    expect(label).toHaveClass('peer-focus-visible:ring-1', 'peer-focus-visible:ring-ring');
+  });
+
+  it('sets no description without aria-describedby', () => {
+    render(
+      <FileSelectButton
+        {...defaultProps}
+        chooseText="Choose"
+      />,
+    );
+
+    expect(screen.getByLabelText('Choose')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('renders the hidden file input', () => {
     render(<FileSelectButton {...defaultProps} />);
     const input = document.querySelector('input[type="file"]');

@@ -4,23 +4,18 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-vi.mock('framer-motion', () => ({
-  motion: {
-    span: ({ children, className, style }: Record<string, unknown>) => (
-      <span
-        data-testid="motion-span"
-        className={className as string}
-        style={style as React.CSSProperties}
-      >
-        {children as React.ReactNode}
-      </span>
-    ),
-  },
-}));
-
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import CircleLoader from './CircleLoader';
+
+const FRAMES_A_SCRIPT_NEEDS_TO_ROTATE = 3;
+
+const waitForAnimationFrame = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+
+const getSpinner = (container: HTMLElement) => container.querySelector('[data-edu-motion="essential"]') as HTMLElement;
 
 describe('CircleLoader', () => {
   it('renders the loader container', () => {
@@ -55,23 +50,44 @@ describe('CircleLoader', () => {
     expect(wrapper.className).toContain('my-loader');
   });
 
+  it('marks the spinner as essential motion so reduced motion keeps it turning', () => {
+    const { container } = render(<CircleLoader />);
+    expect(getSpinner(container)).toHaveAttribute('data-edu-motion', 'essential');
+  });
+
   it('uses light mode border classes when forceLightMode is true', () => {
-    render(<CircleLoader forceLightMode />);
-    const spinner = screen.getByTestId('motion-span');
+    const { container } = render(<CircleLoader forceLightMode />);
+    const spinner = getSpinner(container);
     expect(spinner.className).toContain('border-lightGrey');
     expect(spinner.className).toContain('border-t-primary');
   });
 
   it('uses default border classes when forceLightMode is false', () => {
-    render(<CircleLoader />);
-    const spinner = screen.getByTestId('motion-span');
+    const { container } = render(<CircleLoader />);
+    const spinner = getSpinner(container);
     expect(spinner.className).toContain('border-accent');
     expect(spinner.className).toContain('border-t-primary');
   });
 
   it('applies custom transitionDurationMS to animation style', () => {
-    render(<CircleLoader transitionDurationMS={2000} />);
-    const spinner = screen.getByTestId('motion-span');
-    expect(spinner.style.animation).toContain('2s');
+    const { container } = render(<CircleLoader transitionDurationMS={2000} />);
+    const spinner = getSpinner(container);
+    expect(spinner.style.animationDuration).toBe('2s');
+  });
+
+  it('names the spin animation by its Tailwind class, so a consumer of the published kit generates the keyframes', () => {
+    const { container } = render(<CircleLoader />);
+    expect(getSpinner(container)).toHaveClass('animate-spin');
+  });
+
+  it('turns by the CSS spin animation alone, without a script writing the transform each frame', async () => {
+    const { container } = render(<CircleLoader />);
+    const spinner = getSpinner(container);
+    for (let frame = 0; frame < FRAMES_A_SCRIPT_NEEDS_TO_ROTATE; frame += 1) {
+      await act(() => waitForAnimationFrame());
+    }
+
+    expect(spinner).toHaveClass('animate-spin');
+    expect(spinner.style.transform).toBe('');
   });
 });

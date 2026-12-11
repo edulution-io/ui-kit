@@ -155,7 +155,7 @@ describe('DialogContent', () => {
   it('renders children and close button by default', () => {
     render(
       <Dialog>
-        <DialogContent>
+        <DialogContent closeLabel="Close">
           <p>Dialog body</p>
         </DialogContent>
       </Dialog>,
@@ -168,7 +168,10 @@ describe('DialogContent', () => {
   it('hides close button when showCloseButton is false', () => {
     render(
       <Dialog>
-        <DialogContent showCloseButton={false}>
+        <DialogContent
+          closeLabel="Close"
+          showCloseButton={false}
+        >
           <p>No close</p>
         </DialogContent>
       </Dialog>,
@@ -184,24 +187,18 @@ describe('DialogContent', () => {
         </DialogContent>
       </Dialog>,
     );
-    expect(screen.getByText('Schließen')).toBeInTheDocument();
-  });
-
-  it('renders default closeLabel when not provided', () => {
-    render(
-      <Dialog>
-        <DialogContent>
-          <p>Content</p>
-        </DialogContent>
-      </Dialog>,
-    );
-    expect(screen.getByText('Close')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
   });
 
   it('applies primary variant classes', () => {
     render(
       <Dialog>
-        <DialogContent variant="primary">Content</DialogContent>
+        <DialogContent
+          closeLabel="Close"
+          variant="primary"
+        >
+          Content
+        </DialogContent>
       </Dialog>,
     );
     const content = screen.getByTestId('dialog-content');
@@ -213,7 +210,12 @@ describe('DialogContent', () => {
   it('applies primary variant overlay classes', () => {
     render(
       <Dialog>
-        <DialogContent variant="primary">Content</DialogContent>
+        <DialogContent
+          closeLabel="Close"
+          variant="primary"
+        >
+          Content
+        </DialogContent>
       </Dialog>,
     );
     const overlay = screen.getByTestId('dialog-overlay');
@@ -223,7 +225,12 @@ describe('DialogContent', () => {
   it('applies secondary variant classes', () => {
     render(
       <Dialog>
-        <DialogContent variant="secondary">Content</DialogContent>
+        <DialogContent
+          closeLabel="Close"
+          variant="secondary"
+        >
+          Content
+        </DialogContent>
       </Dialog>,
     );
     const content = screen.getByTestId('dialog-content');
@@ -234,7 +241,12 @@ describe('DialogContent', () => {
   it('applies loadingSpinner variant classes', () => {
     render(
       <Dialog>
-        <DialogContent variant="loadingSpinner">Content</DialogContent>
+        <DialogContent
+          closeLabel="Close"
+          variant="loadingSpinner"
+        >
+          Content
+        </DialogContent>
       </Dialog>,
     );
     const content = screen.getByTestId('dialog-content');
@@ -245,7 +257,7 @@ describe('DialogContent', () => {
   it('applies default classes without variant', () => {
     render(
       <Dialog>
-        <DialogContent>Content</DialogContent>
+        <DialogContent closeLabel="Close">Content</DialogContent>
       </Dialog>,
     );
     const content = screen.getByTestId('dialog-content');
@@ -259,7 +271,12 @@ describe('DialogContent', () => {
     const ref = createRef<HTMLDivElement>();
     render(
       <Dialog>
-        <DialogContent ref={ref}>Content</DialogContent>
+        <DialogContent
+          closeLabel="Close"
+          ref={ref}
+        >
+          Content
+        </DialogContent>
       </Dialog>,
     );
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
@@ -268,7 +285,12 @@ describe('DialogContent', () => {
   it('merges custom className', () => {
     render(
       <Dialog>
-        <DialogContent className="custom-dialog">Content</DialogContent>
+        <DialogContent
+          closeLabel="Close"
+          className="custom-dialog"
+        >
+          Content
+        </DialogContent>
       </Dialog>,
     );
     expect(screen.getByTestId('dialog-content').className).toContain('custom-dialog');
@@ -277,7 +299,7 @@ describe('DialogContent', () => {
   it('renders portal and overlay', () => {
     render(
       <Dialog>
-        <DialogContent>Content</DialogContent>
+        <DialogContent closeLabel="Close">Content</DialogContent>
       </Dialog>,
     );
     expect(screen.getByTestId('dialog-portal')).toBeInTheDocument();
@@ -288,7 +310,7 @@ describe('DialogContent', () => {
     document.body.style.pointerEvents = 'none';
     const { unmount } = render(
       <Dialog>
-        <DialogContent>Content</DialogContent>
+        <DialogContent closeLabel="Close">Content</DialogContent>
       </Dialog>,
     );
     unmount();
@@ -299,7 +321,7 @@ describe('DialogContent', () => {
     document.body.style.pointerEvents = 'none';
     render(
       <Dialog>
-        <DialogContent>Content</DialogContent>
+        <DialogContent closeLabel="Close">Content</DialogContent>
       </Dialog>,
     );
     const overlay = screen.getByTestId('dialog-overlay');

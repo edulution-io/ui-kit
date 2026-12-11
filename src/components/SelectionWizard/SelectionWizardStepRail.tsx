@@ -26,7 +26,7 @@ interface SelectionWizardStepRailProps {
 const NON_BREAKING_SPACE = ' ';
 
 const STEP_BUTTON_CLASSES =
-  'flex shrink-0 items-center gap-2 rounded-full border border-transparent py-1 pl-1.5 pr-3 text-left text-sm text-muted-foreground transition-colors';
+  'flex shrink-0 items-center gap-2 rounded-full border border-transparent py-1 pl-1.5 pr-3 text-left text-sm text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring';
 
 const STEP_BUTTON_STATE_CLASSES: Record<SelectionWizardStepState, string> = {
   active: 'border-accent-light bg-muted-light/60 text-foreground',
@@ -36,7 +36,7 @@ const STEP_BUTTON_STATE_CLASSES: Record<SelectionWizardStepState, string> = {
 };
 
 const STEP_NUMBER_CLASSES =
-  'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent-light text-[11px] font-bold tabular-nums';
+  'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent-light text-1.5xs font-bold tabular-nums';
 
 const STEP_NUMBER_STATE_CLASSES: Record<SelectionWizardStepState, string> = {
   active: 'border-primary bg-primary text-primary-foreground',

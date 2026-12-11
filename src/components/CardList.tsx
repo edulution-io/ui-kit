@@ -36,7 +36,7 @@ export interface CardListHeader {
 }
 
 /** Props for the CardList component. */
-export interface CardListProps<T> {
+interface CardListBaseProps<T> {
   /** Array of items to display. */
   items: T[];
   /** Unique key extractor for each item. */
@@ -67,19 +67,30 @@ export interface CardListProps<T> {
   checkedItemKeys?: (string | number)[];
   /** Called when an item's checkbox state changes. */
   onItemCheckChange?: (key: string | number) => void;
-  /** Called when select-all checkbox changes. */
-  onSelectAll?: () => void;
   /** Called to clear all selections. */
   onClearSelection?: () => void;
-  /** Content rendered in the bulk action bar. */
-  bulkActions?: React.ReactNode;
-  /** Renders the selection counter label. Receives the current checked count. Defaults to `${count} selected`. */
-  selectionLabel?: (count: number) => string;
   /** Additional CSS class for the root container. */
   className?: string;
   /** Additional CSS class for the scroll container. */
   scrollClassName?: string;
 }
+
+type CardListSelectionProps =
+  | {
+      onSelectAll?: undefined;
+      bulkActions?: undefined;
+      selectionLabel?: undefined;
+    }
+  | {
+      /** Called when select-all checkbox changes. */
+      onSelectAll?: () => void;
+      /** Content rendered in the bulk action bar. */
+      bulkActions?: React.ReactNode;
+      /** Renders the selection counter label in the bulk action bar. Receives the current checked count. Pass a translated string. */
+      selectionLabel: (count: number) => string;
+    };
+
+export type CardListProps<T> = CardListBaseProps<T> & CardListSelectionProps;
 
 /**
  * A generic, scrollable card list with built-in search, infinite scroll, and multi-select support.
@@ -204,9 +215,7 @@ const CardList = <T,>({
               onCheckedChange={() => (allChecked ? onClearSelection?.() : onSelectAll())}
             />
           )}
-          <span className="text-xs text-muted-foreground">
-            {selectionLabel ? selectionLabel(checkedItemKeys.length) : `${checkedItemKeys.length} selected`}
-          </span>
+          <span className="text-xs text-muted-foreground">{selectionLabel?.(checkedItemKeys.length)}</span>
           {bulkActions && <div className="ml-auto">{bulkActions}</div>}
         </div>
       )}

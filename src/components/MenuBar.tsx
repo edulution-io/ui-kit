@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useMediaQuery from '../hooks/useMediaQuery';
-import useOnClickOutside from '../hooks/useOnClickOutside';
+import usePopoverOutsideDismiss from '../hooks/usePopoverOutsideDismiss';
 import buildActionMap from '../utils/buildActionMap';
 import filterMenuTreeByQuery from '../utils/filterMenuTreeByQuery';
 import findInTree from '../utils/findInTree';
@@ -23,10 +23,6 @@ import MenuBarSearchInput from './MenuBarSearchInput';
 const MOBILE_QUERY = '(max-width: 767px)';
 const TABLET_QUERY = '(min-width: 768px) and (max-width: 1023px)';
 
-const DEFAULT_COLLAPSE_LABEL = 'Collapse';
-const DEFAULT_EXPAND_LABEL = 'Expand';
-const DEFAULT_NO_MATCHES_LABEL = 'No matches';
-
 export interface MenuBarConfig {
   title: string;
   icon: React.ReactNode;
@@ -38,8 +34,8 @@ export interface MenuBarConfig {
     onQueryChange: (query: string) => void;
     onSubmit?: (query: string) => void;
     placeholder: string;
-    clearLabel?: string;
-    noMatchesLabel?: string;
+    clearLabel: string;
+    noMatchesLabel: string;
   };
 }
 
@@ -55,8 +51,8 @@ export type MenuBarProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   forceMobileLayout?: boolean;
-  collapseLabel?: string;
-  expandLabel?: string;
+  collapseLabel: string;
+  expandLabel: string;
   footer?: React.ReactNode;
   className?: string;
   /**
@@ -72,9 +68,9 @@ export type MenuBarProps = {
   maxDepth?: number;
   /**
    * Label for the drill-down back button shown when descending past `maxDepth`.
-   * Pass a translated string. Defaults to `"Back"`.
+   * Pass a translated string.
    */
-  backLabel?: string;
+  backLabel: string;
   /**
    * When true, collapsed parents display the sum of all descendant `badge` values.
    * The aggregated badge hides automatically when the parent is expanded, to avoid
@@ -89,9 +85,13 @@ export type MenuBarProps = {
   allowMultipleTopLevelExpanded?: boolean;
   /**
    * Accessible label for the per-item context-action (three-dot) trigger rendered when an
-   * item provides `contextActions`. Pass a translated string. Defaults to `"Actions"`.
+   * item provides `contextActions`. Pass a translated string.
    */
-  itemActionsLabel?: string;
+  itemActionsLabel: string;
+  /**
+   * Accessible label for an item's count badge, built from the count. Pass a translated string.
+   */
+  badgeLabel: (count: number) => string;
 };
 
 const getActiveColorClass = (color: string) => color.split(':')[1] ?? color;
@@ -103,16 +103,17 @@ const MenuBar: React.FC<MenuBarProps> = ({
   isOpen,
   onOpenChange,
   forceMobileLayout = false,
-  collapseLabel = DEFAULT_COLLAPSE_LABEL,
-  expandLabel = DEFAULT_EXPAND_LABEL,
+  collapseLabel,
+  expandLabel,
   footer,
   className,
   onChildClick: onChildClickProp,
   maxDepth = 5,
-  backLabel = 'Back',
+  backLabel,
   aggregateChildBadges = false,
   allowMultipleTopLevelExpanded = false,
-  itemActionsLabel = 'Actions',
+  itemActionsLabel,
+  badgeLabel,
 }) => {
   const menuBarRef = useRef<HTMLDivElement>(null);
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -209,35 +210,42 @@ const MenuBar: React.FC<MenuBarProps> = ({
     }
   }, [isDesktop, onOpenChange]);
 
-  useOnClickOutside(menuBarRef, closeMobileMenu);
+  usePopoverOutsideDismiss(menuBarRef, closeMobileMenu);
 
   const activeColorClass = getActiveColorClass(config.color);
   const actionMap = useMemo(() => buildActionMap(config.items), [config.items]);
 
+  const closeMobileMenuAfterClickOn = useCallback(
+    (id: string) => {
+      const keepsMenuOpen = findInTree(config.items, (item) => item.id === id)?.keepMenuOpen;
+      if (!keepsMenuOpen) {
+        closeMobileMenu();
+      }
+    },
+    [config.items, closeMobileMenu],
+  );
+
   const handleItemClick = useCallback(
     (id: string) => {
-      if (!isDesktop) {
-        onOpenChange(false);
-      }
+      closeMobileMenuAfterClickOn(id);
       actionMap.get(id)?.();
     },
-    [isDesktop, onOpenChange, actionMap],
+    [closeMobileMenuAfterClickOn, actionMap],
   );
 
   const handleChildClick = useCallback(
     (childId: string) => {
-      if (!isDesktop) {
-        onOpenChange(false);
-      }
+      closeMobileMenuAfterClickOn(childId);
       onChildClickProp?.(childId);
       actionMap.get(childId)?.();
     },
-    [isDesktop, onOpenChange, onChildClickProp, actionMap],
+    [closeMobileMenuAfterClickOn, onChildClickProp, actionMap],
   );
 
   return (
     <MenuBarLayout
       ref={menuBarRef}
+      aria-label={config.title}
       isDesktop={isDesktop}
       isOpen={isOpen}
       className={className}
@@ -260,9 +268,7 @@ const MenuBar: React.FC<MenuBarProps> = ({
 
       <MenuBarItemList>
         {config.search && searchQuery.trim().length > 0 && visibleItems.length === 0 ? (
-          <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-            {config.search.noMatchesLabel ?? DEFAULT_NO_MATCHES_LABEL}
-          </div>
+          <div className="px-4 py-6 text-center text-sm text-muted-foreground">{config.search.noMatchesLabel}</div>
         ) : (
           visibleItems.map((item, index) => {
             const isActive = activeItemId === item.id;
@@ -299,6 +305,7 @@ const MenuBar: React.FC<MenuBarProps> = ({
                   dropData={item.dropData}
                   contextActions={item.contextActions}
                   itemActionsLabel={itemActionsLabel}
+                  badgeLabel={badgeLabel}
                 />
               </React.Fragment>
             );

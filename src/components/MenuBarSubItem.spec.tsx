@@ -37,6 +37,8 @@ const makeProps = (overrides: Partial<MenuBarSubItemProps> = {}): MenuBarSubItem
   depth: 0,
   collapseLabel: 'Collapse',
   expandLabel: 'Expand',
+  itemActionsLabel: 'Actions',
+  badgeLabel: (count: number) => `${count} ungelesen`,
   maxDepth: 2,
   ...overrides,
 });
@@ -152,7 +154,7 @@ describe('MenuBarSubItem', () => {
     expect(badge.className).toContain('bg-accent');
     expect(badge.className).toContain('text-foreground');
     expect(badge.className).toContain('dark:text-primary-foreground');
-    expect(badge.className).toContain('text-[10px]');
+    expect(badge.className).toContain('text-2xs');
     expect(badge.className).toContain('font-medium');
   });
 
@@ -304,6 +306,14 @@ describe('MenuBarSubItem', () => {
     }
   });
 
+  it('reads the badge with the label the caller builds from the count', () => {
+    render(
+      <MenuBarSubItem {...makeProps({ item: makeItem({ badge: 4 }), badgeLabel: (count) => `${count} non lus` })} />,
+    );
+    expect(screen.getByLabelText('4 non lus')).toBeInTheDocument();
+    expect(screen.queryByLabelText('4 unread')).toBeNull();
+  });
+
   it('animates the children region when no drag is active', () => {
     const item = makeItem({ children: [makeItem({ id: 'child-1', label: 'Child' })] });
     render(
@@ -311,7 +321,7 @@ describe('MenuBarSubItem', () => {
         <MenuBarSubItem {...makeProps({ item })} />
       </DndContext>,
     );
-    expect(screen.getByRole('region', { name: /sections/i }).className).toContain('transition-all');
+    expect(screen.getByRole('region', { name: 'Item One' }).className).toContain('transition-all');
   });
 
   it('skips the children animation while a drag is active so drop positions stay accurate', () => {
@@ -325,7 +335,7 @@ describe('MenuBarSubItem', () => {
           <MenuBarSubItem {...makeProps({ item })} />
         </DndContext>,
       );
-      expect(screen.getByRole('region', { name: /sections/i }).className).not.toContain('transition-all');
+      expect(screen.getByRole('region', { name: 'Item One' }).className).not.toContain('transition-all');
     } finally {
       if (originalImpl) ctxMock.mockImplementation(originalImpl);
     }

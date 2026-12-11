@@ -20,6 +20,7 @@ const DialogLayer = ({ onOpenChange, onPointerDownOutside }: LayerProps) => (
     onOpenChange={onOpenChange}
   >
     <DialogContent
+      closeLabel="Close"
       showCloseButton={false}
       onPointerDownOutside={onPointerDownOutside}
     >
@@ -35,6 +36,7 @@ const SheetLayer = ({ onOpenChange, onPointerDownOutside }: LayerProps) => (
     onOpenChange={onOpenChange}
   >
     <SheetContent
+      closeLabel="Close"
       side="bottom"
       showCloseButton={false}
       onPointerDownOutside={onPointerDownOutside}

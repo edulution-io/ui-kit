@@ -8,6 +8,7 @@ import * as React from 'react';
 import { useDndContext, useDroppable } from '@dnd-kit/core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faChevronLeft } from '@fortawesome/free-solid-svg-icons';
+import MENU_BAR_DRAWER_LABEL_CLASSES from '../constants/menuBarDrawerLabelClasses';
 import findInTree from '../utils/findInTree';
 import cn from '../utils/cn';
 import sumChildBadges from '../utils/sumChildBadges';
@@ -40,11 +41,12 @@ export type MenuBarItemProps = React.HTMLAttributes<HTMLDivElement> & {
   expandedItems?: Set<string>;
   onToggleChildExpand?: (childId: string) => void;
   maxDepth?: number;
-  backLabel?: string;
+  backLabel: string;
   aggregateChildBadges?: boolean;
   dropData?: MenuBarDropData;
   contextActions?: MenuBarItemAction[];
-  itemActionsLabel?: string;
+  itemActionsLabel: string;
+  badgeLabel: (count: number) => string;
 };
 
 const MenuBarItem = React.forwardRef<HTMLDivElement, MenuBarItemProps>(
@@ -67,11 +69,12 @@ const MenuBarItem = React.forwardRef<HTMLDivElement, MenuBarItemProps>(
       expandedItems,
       onToggleChildExpand,
       maxDepth = 5,
-      backLabel = 'Back',
+      backLabel,
       aggregateChildBadges = false,
       dropData,
       contextActions = [],
-      itemActionsLabel = 'Actions',
+      itemActionsLabel,
+      badgeLabel,
       className,
       ...props
     },
@@ -172,20 +175,26 @@ const MenuBarItem = React.forwardRef<HTMLDivElement, MenuBarItemProps>(
         )}
       >
         {icon}
-        <span className={cn('min-w-0 flex-1 truncate text-left text-base', isActive ? 'text-primary-foreground' : '')}>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-left text-base',
+            MENU_BAR_DRAWER_LABEL_CLASSES,
+            isActive ? 'text-primary-foreground' : '',
+          )}
+        >
           {label}
         </span>
         {showAggregatedBadge && (
           <CountBadge
             count={aggregatedBadge}
-            aria-label={`${aggregatedBadge} unread`}
+            aria-label={badgeLabel(aggregatedBadge)}
             className="shrink-0"
           />
         )}
         {showOwnBadge && (
           <CountBadge
             count={badge as number}
-            aria-label={`${badge} unread`}
+            aria-label={badgeLabel(badge as number)}
             className="shrink-0"
           />
         )}
@@ -223,7 +232,7 @@ const MenuBarItem = React.forwardRef<HTMLDivElement, MenuBarItemProps>(
       <div
         id={childrenId}
         role="region"
-        aria-label={`${label} sections`}
+        aria-label={label}
         className={cn(
           'grid',
           !isDragActive && 'transition-all duration-200 ease-in-out',
@@ -265,6 +274,7 @@ const MenuBarItem = React.forwardRef<HTMLDivElement, MenuBarItemProps>(
                 aggregateChildBadges={aggregateChildBadges}
                 isVisible={isExpanded}
                 itemActionsLabel={itemActionsLabel}
+                badgeLabel={badgeLabel}
               />
             ))}
           </div>

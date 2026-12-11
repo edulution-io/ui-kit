@@ -14,7 +14,7 @@ export interface CountBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const COUNT_BADGE_CLASSES =
-  'inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-medium tabular-nums leading-none text-foreground dark:text-primary-foreground';
+  'inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-2xs font-medium tabular-nums leading-none text-foreground dark:text-primary-foreground';
 
 const CountBadge: React.FC<CountBadgeProps> = ({ count, max, className, ...props }) => (
   <span

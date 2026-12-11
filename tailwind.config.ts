@@ -68,6 +68,9 @@ const tailwindConfig: Partial<Config> = {
       },
       fontSize: {
         p: '0.938rem',
+        '1.5xs': '0.6875rem',
+        '2xs': '0.625rem',
+        '3xs': '0.5625rem',
       },
       borderRadius: {
         lg: 'var(--radius)',
