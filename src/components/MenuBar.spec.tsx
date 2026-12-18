@@ -4,7 +4,7 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MenuBar from './MenuBar';
 import type { MenuBarProps, MenuBarConfig } from './MenuBar';
@@ -41,6 +41,9 @@ const defaultProps: Omit<MenuBarProps, 'config'> = {
   onOpenChange: vi.fn(),
   collapseLabel: 'Collapse',
   expandLabel: 'Expand',
+  backLabel: 'Back',
+  itemActionsLabel: 'Actions',
+  badgeLabel: (count: number) => `${count} ungelesen`,
 };
 
 let matchMediaMatches = false;
@@ -175,8 +178,24 @@ describe('MenuBar', () => {
     expect(screen.getByTestId('footer')).toBeInTheDocument();
   });
 
-  it('renders as aside in desktop mode', () => {
-    matchMediaMatches = false;
+  it('merges headerClassName into the header row and keeps its own classes', () => {
+    render(
+      <MenuBar
+        {...defaultProps}
+        config={createConfig()}
+        headerClassName="pl-12"
+      />,
+    );
+
+    const header = screen.getByRole('heading', { name: 'Test App' }).closest('button')?.parentElement;
+    expect(header).toHaveClass('pl-12', 'pt-2', 'pb-6');
+  });
+
+  it.each([
+    ['desktop', false],
+    ['mobile', true],
+  ])('renders as a navigation landmark named after the app in %s mode', (_mode, matches) => {
+    matchMediaMatches = matches;
     const config = createConfig();
     render(
       <MenuBar
@@ -184,7 +203,121 @@ describe('MenuBar', () => {
         config={config}
       />,
     );
-    expect(screen.getByText('Test App').closest('aside')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Test App' })).toContainElement(screen.getByText('Test App'));
+  });
+
+  describe('mobile drawer', () => {
+    const renderOpenDrawer = (config: MenuBarConfig, onOpenChange = vi.fn()) => {
+      matchMediaMatches = true;
+      render(
+        <MenuBar
+          {...defaultProps}
+          config={config}
+          activeItemId="item-2"
+          isOpen
+          onOpenChange={onOpenChange}
+        />,
+      );
+      return onOpenChange;
+    };
+
+    it('stays open after a child marked keepMenuOpen is tapped, and still runs its action', async () => {
+      const user = userEvent.setup();
+      const config = createConfig();
+      config.items[1].children = [{ id: 'toggle', label: 'Toggle', action: vi.fn(), keepMenuOpen: true }];
+      const onOpenChange = renderOpenDrawer(config);
+
+      await user.click(screen.getByText('Toggle'));
+
+      expect(config.items[1].children[0].action).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    });
+
+    it('stays open after a top-level item marked keepMenuOpen is tapped', async () => {
+      const user = userEvent.setup();
+      const config = createConfig();
+      config.items[0].keepMenuOpen = true;
+      const onOpenChange = renderOpenDrawer(config);
+
+      await user.click(screen.getByText('Item 1'));
+
+      expect(config.items[0].action).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    });
+
+    it('still closes after an unmarked top-level item is tapped, and runs its action', async () => {
+      const user = userEvent.setup();
+      const config = createConfig();
+      const onOpenChange = renderOpenDrawer(config);
+
+      await user.click(screen.getByText('Item 1'));
+
+      expect(config.items[0].action).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('still closes after an unmarked child is tapped', async () => {
+      const user = userEvent.setup();
+      const onOpenChange = renderOpenDrawer(createConfig());
+
+      await user.click(screen.getByText('Child 1'));
+
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('lets long item and child names wrap to two lines in the drawer', () => {
+      const config = createConfig();
+      config.items[1].label = 'Subscribed calendars of the whole school';
+      renderOpenDrawer(config);
+
+      const drawerLabel = screen.getByText('Subscribed calendars of the whole school');
+      const drawerChildLabel = screen.getByText('Child 1');
+      const drawer = drawerLabel.closest('[data-layout="drawer"]');
+      expect(drawer).toBeInTheDocument();
+      expect(drawerLabel).toHaveClass('line-clamp-2', 'whitespace-normal');
+      expect(drawerChildLabel).toHaveClass('line-clamp-2', 'whitespace-normal');
+    });
+
+    it('wraps long labels in the desktop sidebar too, so a large text scale does not cut them', () => {
+      render(
+        <MenuBar
+          {...defaultProps}
+          config={createConfig()}
+        />,
+      );
+
+      [screen.getByText('Item 1'), screen.getByText('Child 1')].forEach((label) => {
+        expect(label).toHaveClass('line-clamp-2', 'whitespace-normal', 'hyphens-auto', 'break-words');
+        expect(label).not.toHaveClass('truncate');
+      });
+    });
+
+    it('does not mark the desktop sidebar as a drawer', () => {
+      render(
+        <MenuBar
+          {...defaultProps}
+          config={createConfig()}
+        />,
+      );
+
+      expect(screen.getByText('Item 1').closest('[data-layout="drawer"]')).toBeNull();
+    });
+
+    it('stays open while a pointer goes down inside a popover rendered outside it, and closes on any other outside pointer', () => {
+      const onOpenChange = renderOpenDrawer(createConfig());
+      const popover = document.createElement('div');
+      popover.setAttribute('data-radix-popper-content-wrapper', '');
+      const popoverItem = document.createElement('button');
+      popover.appendChild(popoverItem);
+      document.body.appendChild(popover);
+
+      fireEvent.pointerDown(popoverItem);
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+      fireEvent.pointerDown(document.body);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      popover.remove();
+    });
   });
 
   describe('deeply nested submenus', () => {
@@ -590,6 +723,8 @@ describe('MenuBar', () => {
         query: '',
         onQueryChange: vi.fn(),
         placeholder: 'Find pages',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -605,6 +740,8 @@ describe('MenuBar', () => {
         query: '',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -621,6 +758,8 @@ describe('MenuBar', () => {
         query: '   ',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -638,6 +777,8 @@ describe('MenuBar', () => {
         query: 'sibling',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -654,6 +795,8 @@ describe('MenuBar', () => {
         query: 'targetleaf',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -675,6 +818,8 @@ describe('MenuBar', () => {
         query: 'SIBLING',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -690,6 +835,7 @@ describe('MenuBar', () => {
         query: 'zzz-no-hit',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
         noMatchesLabel: 'Nothing here',
       });
       render(
@@ -702,27 +848,14 @@ describe('MenuBar', () => {
       expect(screen.queryByText('Root')).not.toBeInTheDocument();
     });
 
-    it('falls back to a default "No matches" label when none provided', () => {
-      const config = createDeepConfig({
-        query: 'zzz-no-hit',
-        onQueryChange: vi.fn(),
-        placeholder: 'Find',
-      });
-      render(
-        <MenuBar
-          {...defaultProps}
-          config={config}
-        />,
-      );
-      expect(screen.getByText('No matches')).toBeInTheDocument();
-    });
-
     it('calls onQueryChange with empty string when the clear button is pressed', async () => {
       const onQueryChange = vi.fn();
       const config = createDeepConfig({
         query: 'sibling',
         onQueryChange,
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       const user = userEvent.setup();
       render(
@@ -731,7 +864,7 @@ describe('MenuBar', () => {
           config={config}
         />,
       );
-      await user.click(screen.getByRole('button', { name: 'Clear' }));
+      await user.click(screen.getByRole('button', { name: 'Leeren' }));
       expect(onQueryChange).toHaveBeenCalledWith('');
     });
 
@@ -742,6 +875,8 @@ describe('MenuBar', () => {
         query: 'sibling',
         onQueryChange,
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       const user = userEvent.setup();
       render(
@@ -765,6 +900,8 @@ describe('MenuBar', () => {
         query: '  target  ',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
         onSubmit,
       });
       const user = userEvent.setup();
@@ -785,6 +922,8 @@ describe('MenuBar', () => {
         query: '   ',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
         onSubmit,
       });
       const user = userEvent.setup();
@@ -805,6 +944,8 @@ describe('MenuBar', () => {
         query: '',
         onQueryChange: vi.fn(),
         placeholder: 'Find mobile',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       render(
         <MenuBar
@@ -821,6 +962,8 @@ describe('MenuBar', () => {
         query: 'targetleaf',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       const { rerender } = render(
         <MenuBar
@@ -836,6 +979,8 @@ describe('MenuBar', () => {
         query: '',
         onQueryChange: vi.fn(),
         placeholder: 'Find',
+        clearLabel: 'Leeren',
+        noMatchesLabel: 'No matches',
       });
       rerender(
         <MenuBar

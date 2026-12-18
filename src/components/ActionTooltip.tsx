@@ -4,10 +4,11 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { TooltipContent, TooltipPortal, TooltipTrigger } from '@radix-ui/react-tooltip';
 import cn from '../utils/cn';
 import TABBABLE_SELECTOR from '../constants/tabbableSelector';
+import useTouchTooltip from '../hooks/useTouchTooltip';
 import { Tooltip } from './Tooltip';
 
 interface ActionTooltipProps {
@@ -18,8 +19,6 @@ interface ActionTooltipProps {
   openOnSide?: 'top' | 'left' | 'bottom' | 'right';
 }
 
-const TOUCH_TOOLTIP_AUTO_CLOSE_MS = 1500;
-
 const NATIVE_CONTROL_SELECTOR = 'a[href], button, input, select, textarea, summary';
 
 const ActionTooltip: React.FC<ActionTooltipProps> = ({
@@ -29,27 +28,16 @@ const ActionTooltip: React.FC<ActionTooltipProps> = ({
   className,
   openOnSide = 'top',
 }) => {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, openOnTouch } = useTouchTooltip();
   const [isTriggerTabbable, setIsTriggerTabbable] = useState(false);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     setIsTriggerTabbable(Boolean(triggerRef.current?.querySelector(TABBABLE_SELECTOR)));
   }, [trigger]);
 
-  useEffect(
-    () => () => {
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    },
-    [],
-  );
-
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse') return;
-    setOpen(true);
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = setTimeout(() => setOpen(false), TOUCH_TOOLTIP_AUTO_CLOSE_MS);
+    openOnTouch(event.pointerType);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

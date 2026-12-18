@@ -29,6 +29,7 @@ const defaultProps = () => ({
   options: TWO_OPTIONS,
   selectedVal: 'opt-1',
   handleChange: vi.fn(),
+  noResultsText: 'No results',
 });
 
 const GROUPED_OPTIONS: DropdownOptions[] = [
@@ -46,6 +47,7 @@ describe('DropdownSelect', () => {
     const openGrouped = (props = {}) => {
       render(
         <DropdownSelect
+          noResultsText="No results"
           options={GROUPED_OPTIONS}
           selectedVal=""
           handleChange={vi.fn()}
@@ -159,6 +161,7 @@ describe('DropdownSelect', () => {
     it('writes no heading at all while the caller names no group', () => {
       render(
         <DropdownSelect
+          noResultsText="No results"
           options={GROUPED_OPTIONS}
           selectedVal=""
           handleChange={vi.fn()}
@@ -175,6 +178,7 @@ describe('DropdownSelect', () => {
   it('offers the search field from the option count the caller asks for, not only from four', () => {
     render(
       <DropdownSelect
+        noResultsText="No results"
         options={[{ id: 'a', name: 'Raum A' }]}
         selectedVal=""
         handleChange={vi.fn()}
@@ -189,6 +193,7 @@ describe('DropdownSelect', () => {
   it('keeps a short list read-only while the caller leaves the threshold alone', () => {
     render(
       <DropdownSelect
+        noResultsText="No results"
         options={[{ id: 'a', name: 'Raum A' }]}
         selectedVal=""
         handleChange={vi.fn()}
@@ -209,23 +214,469 @@ describe('DropdownSelect', () => {
     document.removeEventListener('keydown', onDocumentEscape, { capture: true });
   });
 
+  it('gives the combobox the name of the label that points at its id', () => {
+    render(
+      <>
+        {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
+        <label htmlFor="time-zone">Zeitzone</label>
+        <DropdownSelect
+          {...defaultProps()}
+          id="time-zone"
+        />
+      </>,
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Option A');
+  });
+
+  it('gives the combobox the name passed as ariaLabel', () => {
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        ariaLabel="Zeitzone"
+      />,
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Zeitzone' })).toBeInTheDocument();
+  });
+
+  it.each(['Enter', ' ', 'ArrowDown', 'ArrowUp'])('opens a short select from the keyboard with %j', (key) => {
+    render(<DropdownSelect {...defaultProps()} />);
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+    combobox.focus();
+
+    fireEvent.keyDown(combobox, { key });
+
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(combobox).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens a searchable select from the keyboard with ArrowDown', () => {
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+      />,
+    );
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+    combobox.focus();
+
+    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
+
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('lets the keyboard walk the open options and pick one', async () => {
+    const user = userEvent.setup();
+    const props = defaultProps();
+    render(<DropdownSelect {...props} />);
+    const combobox = screen.getByRole('combobox');
+    combobox.focus();
+    const activeOptionName = () =>
+      document.getElementById(combobox.getAttribute('aria-activedescendant') ?? '')?.getAttribute('aria-label');
+
+    await user.keyboard('{Enter}');
+    expect(activeOptionName()).toBe('Option A');
+
+    await user.keyboard('{ArrowDown}');
+    expect(activeOptionName()).toBe('Option B');
+
+    await user.keyboard('{ArrowUp}');
+    expect(activeOptionName()).toBe('Option A');
+    expect(combobox).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
+
+  it.each(['{ArrowDown}', '{ArrowUp}', '{Enter}', ' '])(
+    'marks the selected option once %j opens the select, so the next arrow reaches its neighbour',
+    async (openingKey) => {
+      const user = userEvent.setup();
+      const props = { ...defaultProps(), options: FIVE_OPTIONS.slice(0, 3), selectedVal: 'opt-2' };
+      render(<DropdownSelect {...props} />);
+      const combobox = screen.getByRole('combobox');
+      combobox.focus();
+
+      await user.keyboard(openingKey);
+      expect(combobox).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Beta' }).id);
+      expect(screen.getByRole('option', { name: 'Beta' })).toHaveClass('ring-ring');
+
+      await user.keyboard('{ArrowDown}{Enter}');
+      expect(props.handleChange).toHaveBeenCalledTimes(1);
+      expect(props.handleChange).toHaveBeenCalledWith('opt-3');
+    },
+  );
+
+  it.each([
+    ['{ArrowDown}', 'opt-3'],
+    ['{ArrowUp}', 'opt-1'],
+  ])('starts at the selected option when a click opened the select and %j follows', async (key, expectedId) => {
+    const user = userEvent.setup();
+    const props = { ...defaultProps(), options: FIVE_OPTIONS.slice(0, 3), selectedVal: 'opt-2' };
+    render(<DropdownSelect {...props} />);
+    const combobox = screen.getByRole('combobox');
+
+    await user.click(combobox);
+    expect(combobox).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard(`${key}{Enter}`);
+    expect(props.handleChange).toHaveBeenCalledWith(expectedId);
+  });
+
+  it.each(['{Enter}{Enter}', '{ArrowDown}{Enter}', '  '])(
+    'closes on %j without picking the option that only the opening marked',
+    async (keys) => {
+      const user = userEvent.setup();
+      const props = defaultProps();
+      render(<DropdownSelect {...props} />);
+      screen.getByRole('combobox').focus();
+
+      await user.keyboard(keys);
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(props.handleChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it('marks no option when the selected one is disabled, and starts at the first enabled one', async () => {
+    const user = userEvent.setup();
+    const props = {
+      ...defaultProps(),
+      options: [{ ...TWO_OPTIONS[0], disabled: true }, TWO_OPTIONS[1]],
+    };
+    render(<DropdownSelect {...props} />);
+    const combobox = screen.getByRole('combobox');
+    combobox.focus();
+
+    await user.keyboard('{ArrowDown}');
+    expect(combobox).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+  });
+
+  it.each(['{Enter}{Enter}', '  '])('closes on %j while no option is selected', async (keys) => {
+    const user = userEvent.setup();
+    const props = { ...defaultProps(), selectedVal: '' };
+    render(<DropdownSelect {...props} />);
+    screen.getByRole('combobox').focus();
+
+    await user.keyboard(keys);
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(props.handleChange).not.toHaveBeenCalled();
+  });
+
+  it('picks the selected option again once the arrow keys walked back to it', async () => {
+    const user = userEvent.setup();
+    const props = defaultProps();
+    render(<DropdownSelect {...props} />);
+    screen.getByRole('combobox').focus();
+
+    await user.keyboard('{Enter}{ArrowDown}{ArrowUp}{Enter}');
+
+    expect(props.handleChange).toHaveBeenCalledWith('opt-1');
+  });
+
+  it('picks the marked option after an arrow key that could not move the mark past the end of the list', async () => {
+    const user = userEvent.setup();
+    const props = defaultProps();
+    render(<DropdownSelect {...props} />);
+    screen.getByRole('combobox').focus();
+
+    await user.keyboard('{Enter}{ArrowUp}{Enter}');
+
+    expect(props.handleChange).toHaveBeenCalledWith('opt-1');
+  });
+
+  it('scrolls the marked option into view once the list has its width, which decides how its rows wrap', async () => {
+    const user = userEvent.setup();
+    const panelWidths: string[] = [];
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = () => {
+      panelWidths.push(screen.getByRole('listbox').style.width);
+    };
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 0, bottom: 40, left: 0, width: 200 } as DOMRect);
+    try {
+      render(<DropdownSelect {...defaultProps()} />);
+      screen.getByRole('combobox').focus();
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(panelWidths.at(-1)).toBe('200px');
+    } finally {
+      rect.mockRestore();
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it('marks no option on opening without a selection and starts at the first one', async () => {
+    const user = userEvent.setup();
+    const props = { ...defaultProps(), selectedVal: '' };
+    render(<DropdownSelect {...props} />);
+    const combobox = screen.getByRole('combobox');
+    combobox.focus();
+
+    await user.keyboard('{ArrowDown}');
+    expect(combobox).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(props.handleChange).toHaveBeenCalledWith('opt-1');
+  });
+
+  it('starts at the first hit of a search, not at the selected option among the hits', async () => {
+    const user = userEvent.setup();
+    const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-3' };
+    render(<DropdownSelect {...props} />);
+    screen.getByRole('combobox').focus();
+
+    await user.keyboard('{ArrowDown}a{ArrowDown}{Enter}');
+
+    expect(props.handleChange).toHaveBeenCalledWith('opt-1');
+  });
+
+  it('lets the keyboard open, walk and pick a short select inside a modal dialog', async () => {
+    const user = userEvent.setup();
+    const props = defaultProps();
+    render(
+      <Dialog open>
+        <DialogContent closeLabel="Close">
+          <DialogTitle>Event</DialogTitle>
+          <DialogDescription>Event</DialogDescription>
+          <DropdownSelect {...props} />
+        </DialogContent>
+      </Dialog>,
+    );
+    const combobox = screen.getByRole('combobox');
+    combobox.focus();
+
+    await user.keyboard('{Enter}');
+    expect(combobox).toHaveFocus();
+    expect(combobox).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option A' }).id);
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(combobox).toHaveFocus();
+  });
+
+  it('marks the active option apart from the selected one, so the keyboard user sees which one Enter picks', async () => {
+    const user = userEvent.setup();
+    render(<DropdownSelect {...defaultProps()} />);
+    screen.getByRole('combobox').focus();
+
+    await user.keyboard('{Enter}{ArrowDown}');
+
+    expect(screen.getByRole('option', { name: 'Option B' })).toHaveClass('ring-ring');
+    expect(screen.getByRole('option', { name: 'Option A' })).not.toHaveClass('ring-ring');
+  });
+
+  it('skips a disabled option and scrolls the active one into view', async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={[
+            { id: 'opt-1', name: 'Option A' },
+            { id: 'opt-2', name: 'Option B', disabled: true },
+            { id: 'opt-3', name: 'Option C' },
+          ]}
+        />,
+      );
+      const combobox = screen.getByRole('combobox');
+      combobox.focus();
+
+      await user.keyboard('{Enter}{ArrowDown}');
+
+      const optionC = screen.getByRole('option', { name: 'Option C' });
+      expect(combobox).toHaveAttribute('aria-activedescendant', optionC.id);
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(optionC);
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it('moves on from a row the Tab key focused and hands the focus back to the field', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        enablePortalUsage={false}
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+    await user.tab();
+    expect(screen.getByRole('option', { name: 'Option A' })).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(screen.getByRole('option', { name: 'Option B' })).toHaveFocus();
+    expect(combobox).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option B' }).id);
+
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(combobox).toHaveFocus();
+    expect(combobox).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('closes an open short select on Enter without submitting the form around it', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <DropdownSelect {...defaultProps()} />
+      </form>,
+    );
+    screen.getByRole('combobox').focus();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps a space typed into a searchable select', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+
+    await user.keyboard('a b');
+
+    expect(combobox).toHaveValue('a b');
+  });
+
+  it('leaves the Enter that commits an IME composition to the search field', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+
+    const isNotPrevented = fireEvent.keyDown(combobox, { key: 'Enter', isComposing: true });
+
+    expect(isNotPrevented).toBe(true);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(combobox).toHaveFocus();
+  });
+
+  it('leaves the Enter that commits an IME composition after compositionend to the search field', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+
+    const isNotPrevented = fireEvent.keyDown(combobox, { key: 'Enter', keyCode: 229 });
+
+    expect(isNotPrevented).toBe(true);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['while composing', { isComposing: true }],
+    ['with the IME key code', { keyCode: 229 }],
+  ])('leaves the Escape that cancels an IME composition to the search field %s', async (_case, composition) => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+    await user.keyboard('a');
+
+    const isNotPrevented = fireEvent.keyDown(combobox, { key: 'Escape', ...composition });
+
+    expect(isNotPrevented).toBe(true);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(combobox).toHaveValue('a');
+  });
+
+  it('reads each option a bounded number of times while it renders the open list, not once per row and option', async () => {
+    const optionCount = 300;
+    let optionReads = 0;
+    const manyOptions = new Proxy(
+      Array.from({ length: optionCount }, (_, index) => ({ id: `opt-${index}`, name: `Option ${index}` })),
+      {
+        get: (target, property, receiver) => {
+          if (typeof property === 'string' && /^\d+$/.test(property)) optionReads += 1;
+          return Reflect.get(target, property, receiver) as unknown;
+        },
+      },
+    );
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={manyOptions}
+      />,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+    optionReads = 0;
+
+    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
+
+    expect(combobox).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[2].id);
+    expect(optionReads).toBeLessThan(optionCount * 20);
+  });
+
+  it('does not open a disabled select from the keyboard', () => {
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        disabled
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
   it('renders with selected value displayed', () => {
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input.value).toBe('Option A');
   });
 
   it('shows placeholder when no value is selected', () => {
     const props = { ...defaultProps(), selectedVal: '', placeholder: 'Select an option' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input.value).toBe('Select an option');
   });
 
   it('opens menu on click showing all options', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     const listbox = screen.getByRole('listbox');
     expect(listbox).toBeInTheDocument();
@@ -238,7 +689,7 @@ describe('DropdownSelect', () => {
   it('uses the contrast-safe glass panel for the option list', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     const listbox = screen.getByRole('listbox');
     expect(listbox.className).toContain('liquid-glass-panel');
@@ -250,7 +701,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = defaultProps();
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     const listbox = screen.getByRole('listbox');
     const optionB = within(listbox).getByText('Option B');
@@ -261,7 +712,7 @@ describe('DropdownSelect', () => {
   it('closes menu after selecting an option', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
     await user.click(screen.getByText('Option B'));
@@ -276,7 +727,7 @@ describe('DropdownSelect', () => {
     ];
     const props = { ...defaultProps(), options };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     const disabledOption = screen.getByText('Disabled');
     await user.click(disabledOption);
@@ -295,7 +746,7 @@ describe('DropdownSelect', () => {
         options={options}
       />,
     );
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     const disabledOption = screen.getByText('Disabled').closest('[role="option"]');
     expect(disabledOption).toHaveAttribute('aria-disabled', 'true');
@@ -305,7 +756,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input.type).toBe('text');
     await user.click(input);
     await user.type(input, 'Gam');
@@ -319,7 +770,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1', noResultsText: 'No results' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     await user.type(input, 'zzzzz');
     expect(screen.getByText('No results')).toBeInTheDocument();
@@ -328,7 +779,7 @@ describe('DropdownSelect', () => {
   it('marks selected option with aria-selected', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     const listbox = screen.getByRole('listbox');
     const selected = within(listbox).getByRole('option', { selected: true });
@@ -343,7 +794,7 @@ describe('DropdownSelect', () => {
         <DropdownSelect {...defaultProps()} />
       </div>,
     );
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
     await user.click(screen.getByText('Outside'));
@@ -358,7 +809,7 @@ describe('DropdownSelect', () => {
         <DropdownSelect {...defaultProps()} />
       </div>,
     );
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
     fireEvent.pointerDown(screen.getByText('Outside'));
@@ -368,8 +819,53 @@ describe('DropdownSelect', () => {
   it('disables input when options array is empty', () => {
     const props = { ...defaultProps(), options: [] };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input).toBeDisabled();
+  });
+
+  it('is not marked disabled when options exist and no disabled prop is given', () => {
+    render(<DropdownSelect {...defaultProps()} />);
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+
+    expect(combobox).toBeEnabled();
+    expect(combobox).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('disables the field and does not open for disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        options={FIVE_OPTIONS}
+        disabled
+      />,
+    );
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+    const input = combobox;
+
+    await user.click(input);
+    await user.keyboard('al');
+
+    expect(input).toBeDisabled();
+    expect(combobox).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('closes an open option list when it becomes disabled', async () => {
+    const user = userEvent.setup();
+    const props = defaultProps();
+    const { rerender } = render(<DropdownSelect {...props} />);
+    await user.click(screen.getByRole<HTMLInputElement>('combobox'));
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    rerender(
+      <DropdownSelect
+        {...props}
+        disabled
+      />,
+    );
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
   it('uses renderLabel to transform option names', async () => {
@@ -379,7 +875,7 @@ describe('DropdownSelect', () => {
       renderLabel: (name: string) => `[${name}]`,
     };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input.value).toBe('[Option A]');
     await user.click(input);
     const listbox = screen.getByRole('listbox');
@@ -399,7 +895,7 @@ describe('DropdownSelect', () => {
       ),
     };
     render(<DropdownSelect {...props} />);
-    await user.click(screen.getByRole('combobox').querySelector('input'));
+    await user.click(screen.getByRole<HTMLInputElement>('combobox'));
     const listbox = screen.getByRole('listbox');
     expect(within(listbox).getByTestId('icon-opt-1')).toBeInTheDocument();
     expect(within(listbox).getByText('Option A')).toBeInTheDocument();
@@ -413,8 +909,8 @@ describe('DropdownSelect', () => {
       renderOption: (option, label) => <span data-testid={`row-${option.id}`}>{label}</span>,
     };
     render(<DropdownSelect {...props} />);
-    expect(screen.getByRole('combobox').querySelector('input').value).toBe('[Option A]');
-    await user.click(screen.getByRole('combobox').querySelector('input'));
+    expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('[Option A]');
+    await user.click(screen.getByRole<HTMLInputElement>('combobox'));
     expect(within(screen.getByRole('listbox')).getByTestId('row-opt-1')).toHaveTextContent('[Option A]');
   });
 
@@ -428,7 +924,7 @@ describe('DropdownSelect', () => {
       renderOption: (option, label) => <span data-testid={`row-${option.id}`}>{label}</span>,
     };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     await user.click(input);
     await user.type(input, '[[Gam');
 
@@ -447,7 +943,7 @@ describe('DropdownSelect', () => {
       enableSearch: false,
     };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input).toHaveAttribute('readonly');
     expect(input.value).toBe('Alpha');
     await user.click(input);
@@ -460,11 +956,11 @@ describe('DropdownSelect', () => {
   it('renders the listbox in document.body when enablePortalUsage is the default', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const combobox = screen.getByRole('combobox');
-    const input = combobox.querySelector('input');
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+    const input = combobox;
     await user.click(input);
     const listbox = screen.getByRole('listbox');
-    expect(combobox.contains(listbox)).toBe(false);
+    expect(combobox.parentElement?.contains(listbox)).toBe(false);
     expect(document.body.contains(listbox)).toBe(true);
   });
 
@@ -472,32 +968,29 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), enablePortalUsage: false };
     render(<DropdownSelect {...props} />);
-    const combobox = screen.getByRole('combobox');
-    const input = combobox.querySelector('input');
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+    const input = combobox;
     await user.click(input);
     const listbox = screen.getByRole('listbox');
-    expect(combobox.contains(listbox)).toBe(true);
+    expect(combobox.parentElement?.contains(listbox)).toBe(true);
     expect(listbox.className).toContain('absolute');
     expect(listbox.className).not.toContain('fixed');
   });
 
-  it('points combobox and input aria-controls at the rendered listbox id', async () => {
+  it('points the combobox aria-controls at the rendered listbox id', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const combobox = screen.getByRole('combobox');
-    const input = combobox.querySelector('input');
-    await user.click(input);
-    const listbox = screen.getByRole('listbox');
-    const listboxId = listbox.getAttribute('id');
+    const combobox = screen.getByRole<HTMLInputElement>('combobox');
+    await user.click(combobox);
+    const listboxId = screen.getByRole('listbox').getAttribute('id');
     expect(listboxId).toBeTruthy();
     expect(combobox).toHaveAttribute('aria-controls', listboxId);
-    expect(input).toHaveAttribute('aria-controls', listboxId);
   });
 
   it('does not open the menu on programmatic focus (e.g. parent autofocus)', () => {
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     input.focus();
     expect(input).toHaveFocus();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
@@ -514,7 +1007,7 @@ describe('DropdownSelect', () => {
     );
     await user.tab();
     await user.tab();
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
     expect(input).toHaveFocus();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
@@ -529,7 +1022,7 @@ describe('DropdownSelect', () => {
       />,
     );
 
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     expect(input).toHaveAttribute('id', 'event-time-zone');
     expect(input).toHaveAttribute('aria-describedby', 'event-time-zone-hint');
@@ -540,12 +1033,13 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     render(
       <DropdownSelect
+        noResultsText="No results"
         options={FIVE_OPTIONS}
         selectedVal="opt-1"
         handleChange={vi.fn()}
       />,
     );
-    const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.type(input, 'Gam');
@@ -565,7 +1059,7 @@ describe('DropdownSelect', () => {
         handleChange={handleChange}
       />,
     );
-    const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     screen.getByRole('option', { name: 'Option B' }).focus();
@@ -576,6 +1070,35 @@ describe('DropdownSelect', () => {
     expect(handleChange).not.toHaveBeenCalled();
   });
 
+  it('keeps the Escape that cancels an IME composition from closing the dialog around the open select', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog
+        open
+        onOpenChange={onOpenChange}
+      >
+        <DialogContent closeLabel="Close">
+          <DialogTitle>Plan</DialogTitle>
+          <DialogDescription>Plan</DialogDescription>
+          <DropdownSelect
+            {...defaultProps()}
+            options={FIVE_OPTIONS}
+          />
+        </DialogContent>
+      </Dialog>,
+    );
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+    await user.keyboard('a');
+
+    fireEvent.keyDown(combobox, { key: 'Escape', isComposing: true });
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(combobox).toHaveValue('a');
+  });
+
   it('closes only its open menu on Escape inside a dialog, and leaves the next Escape to the dialog', async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
@@ -584,14 +1107,14 @@ describe('DropdownSelect', () => {
         open
         onOpenChange={onOpenChange}
       >
-        <DialogContent>
+        <DialogContent closeLabel="Close">
           <DialogTitle>Plan</DialogTitle>
           <DialogDescription>Plan</DialogDescription>
           <DropdownSelect {...defaultProps()} />
         </DialogContent>
       </Dialog>,
     );
-    const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.keyboard('{Escape}');
@@ -619,7 +1142,7 @@ describe('DropdownSelect', () => {
         </DropdownMenu>
       </>,
     );
-    const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     screen.getByRole('button', { name: 'Plan actions' }).focus();
@@ -637,7 +1160,7 @@ describe('DropdownSelect', () => {
   it('closes the list on Escape without taking the focus when the focus sits outside the field and the list', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     act(() => input.blur());
@@ -657,7 +1180,7 @@ describe('DropdownSelect', () => {
         <DropdownSelect {...defaultProps()} />
       </div>,
     );
-    const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     fireEvent.keyDown(input, { key: 'Escape' });
 
@@ -682,7 +1205,7 @@ describe('DropdownSelect', () => {
   it('closes only the option list on Escape and keeps the event from reaching a surrounding dialog', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
@@ -695,7 +1218,7 @@ describe('DropdownSelect', () => {
   it('lets Escape through once the option list is closed', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.keyboard('{Escape}');
@@ -708,7 +1231,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.type(input, 'Gam');
@@ -730,7 +1253,7 @@ describe('DropdownSelect', () => {
         <DropdownSelect {...props} />
       </div>,
     );
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.type(input, 'Gam');
@@ -746,7 +1269,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1', handleChange };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.type(input, 'Gam');
@@ -765,7 +1288,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.keyboard('{Escape}');
@@ -797,14 +1320,14 @@ describe('DropdownSelect', () => {
         />
       </>,
     );
-    const firstInput = screen.getByLabelText('First');
+    const firstInput = screen.getByRole('combobox', { name: 'First' });
     const [firstCombobox] = screen.getAllByRole('combobox');
 
     await user.click(firstInput);
     await user.type(firstInput, 'Gam');
     await user.tab();
 
-    expect(screen.getByLabelText('Second')).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Second' })).toHaveFocus();
     expect(firstCombobox).toHaveAttribute('aria-expanded', 'false');
     expect(firstInput).toHaveValue('');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
@@ -814,7 +1337,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1', noResultsText: 'No results' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.type(input, 'zzz');
@@ -830,7 +1353,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1', enablePortalUsage: false };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.tab();
@@ -848,7 +1371,7 @@ describe('DropdownSelect', () => {
     const user = userEvent.setup();
     const props = { ...defaultProps(), options: FIVE_OPTIONS, selectedVal: 'opt-1' };
     render(<DropdownSelect {...props} />);
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     await user.type(input, 'Gam');
@@ -877,12 +1400,12 @@ describe('DropdownSelect', () => {
     );
     const [, secondCombobox] = screen.getAllByRole('combobox');
 
-    await user.click(screen.getByLabelText('First'));
+    await user.click(screen.getByRole('combobox', { name: 'First' }));
     await user.keyboard('Gam');
     await user.tab();
     await user.keyboard('Gam');
 
-    expect(screen.getByLabelText('Second')).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Second' })).toHaveFocus();
 
     expect(screen.getAllByRole('listbox')).toHaveLength(1);
 
@@ -901,7 +1424,7 @@ describe('DropdownSelect', () => {
         open
         onOpenChange={onOpenChange}
       >
-        <DialogContent>
+        <DialogContent closeLabel="Close">
           <DialogTitle>Command</DialogTitle>
           <input
             type="text"
@@ -913,7 +1436,7 @@ describe('DropdownSelect', () => {
     );
     const comment = screen.getByLabelText('Comment');
     await user.type(comment, 'do not lose me');
-    const input = screen.getByRole('combobox').querySelector('input');
+    const input = screen.getByRole<HTMLInputElement>('combobox');
 
     await user.click(input);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
@@ -930,7 +1453,7 @@ describe('DropdownSelect', () => {
   it('limits the option list to three and a half option rows', async () => {
     const user = userEvent.setup();
     render(<DropdownSelect {...defaultProps()} />);
-    await user.click(screen.getByRole('combobox').querySelector('input'));
+    await user.click(screen.getByRole<HTMLInputElement>('combobox'));
     expect(screen.getByRole('listbox')).toHaveStyle({ maxHeight: '134.75px' });
   });
 
@@ -942,8 +1465,317 @@ describe('DropdownSelect', () => {
         maxMenuHeight={200}
       />,
     );
-    await user.click(screen.getByRole('combobox').querySelector('input'));
+    await user.click(screen.getByRole<HTMLInputElement>('combobox'));
     expect(screen.getByRole('listbox')).toHaveStyle({ maxHeight: '200px' });
+  });
+
+  it('names the combobox with ariaLabel', () => {
+    render(
+      <DropdownSelect
+        {...defaultProps()}
+        ariaLabel="School"
+      />,
+    );
+
+    expect(screen.getByRole('combobox', { name: 'School' })).toBeInTheDocument();
+  });
+
+  describe('keyboard', () => {
+    const focusInput = () => {
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      act(() => input.focus());
+      return input;
+    };
+
+    it.each(['{Enter}', ' ', '{ArrowDown}'])('opens a list without search on %s', async (key) => {
+      const user = userEvent.setup();
+      render(<DropdownSelect {...defaultProps()} />);
+      focusInput();
+
+      await user.keyboard(key);
+
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+    });
+
+    const activeOptionOf = (input: HTMLInputElement) => input.getAttribute('aria-activedescendant');
+
+    it('moves through the open list with ArrowDown and ArrowUp while the focus stays in the field', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          selectedVal=""
+        />,
+      );
+      const input = focusInput();
+
+      await user.keyboard('{Enter}');
+      await user.keyboard('{ArrowDown}');
+      expect(activeOptionOf(input)).toBe(screen.getByRole('option', { name: 'Option A' }).id);
+
+      await user.keyboard('{ArrowDown}');
+      expect(activeOptionOf(input)).toBe(screen.getByRole('option', { name: 'Option B' }).id);
+
+      await user.keyboard('{ArrowUp}');
+      expect(activeOptionOf(input)).toBe(screen.getByRole('option', { name: 'Option A' }).id);
+
+      await user.keyboard('{ArrowUp}');
+      expect(activeOptionOf(input)).toBe(screen.getByRole('option', { name: 'Option A' }).id);
+      expect(input).toHaveFocus();
+    });
+
+    it('skips a disabled option on the way down', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={[TWO_OPTIONS[0], { id: 'opt-0', name: 'Locked', disabled: true }, TWO_OPTIONS[1]]}
+        />,
+      );
+      const input = focusInput();
+
+      await user.keyboard('{ArrowDown}');
+      await user.keyboard('{ArrowDown}');
+
+      expect(activeOptionOf(input)).toBe(screen.getByRole('option', { name: 'Option B' }).id);
+    });
+
+    it('selects the option reached by keyboard with Enter', async () => {
+      const user = userEvent.setup();
+      const props = defaultProps();
+      render(<DropdownSelect {...props} />);
+      focusInput();
+
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}');
+
+      expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('gives the focus back to the field after a keyboard selection', async () => {
+      const user = userEvent.setup();
+      render(<DropdownSelect {...defaultProps()} />);
+      const input = focusInput();
+
+      await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(input).toHaveFocus();
+    });
+
+    it('types Space into a search field instead of taking it as a key that opens the list', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={FIVE_OPTIONS}
+        />,
+      );
+      const input = focusInput();
+
+      await user.keyboard('Al ');
+
+      expect(input).toHaveValue('Al ');
+    });
+
+    it('moves from the search field into the filtered list with ArrowDown', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={FIVE_OPTIONS}
+        />,
+      );
+      const input = focusInput();
+
+      await user.keyboard('Gam');
+      await user.keyboard('{ArrowDown}');
+
+      expect(activeOptionOf(input)).toBe(screen.getByRole('option', { name: 'Gamma' }).id);
+      expect(input).toHaveFocus();
+    });
+
+    it.each([
+      ['isComposing', { isComposing: true }],
+      ['the IME key code', { keyCode: 229 }],
+    ])('leaves ArrowDown to an IME composition flagged by %s', async (_flag, composition) => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={FIVE_OPTIONS}
+        />,
+      );
+      const input = focusInput();
+      await user.keyboard('Gam');
+
+      const keyDown = fireEvent.keyDown(input, { key: 'ArrowDown', ...composition });
+
+      expect(keyDown).toBe(true);
+      expect(input).toHaveFocus();
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('does not open a closed list on an ArrowDown that belongs to an IME composition', () => {
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={FIVE_OPTIONS}
+        />,
+      );
+      const input = focusInput();
+
+      fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('selects by keyboard inside a modal dialog that traps the focus', async () => {
+      const user = userEvent.setup();
+      const props = defaultProps();
+      render(
+        <Dialog open>
+          <DialogContent closeLabel="Close">
+            <DialogTitle>Plan</DialogTitle>
+            <DialogDescription>Plan</DialogDescription>
+            <DropdownSelect {...props} />
+          </DialogContent>
+        </Dialog>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      act(() => input.focus());
+
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      expect(input).toHaveFocus();
+      expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option B' }).id);
+
+      await user.keyboard('{Enter}');
+
+      expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(input).toHaveFocus();
+    });
+
+    it('selects the active option with Space in a list without search', async () => {
+      const user = userEvent.setup();
+      const props = defaultProps();
+      render(<DropdownSelect {...props} />);
+      focusInput();
+
+      await user.keyboard('{ArrowDown}{ArrowDown} ');
+
+      expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('does not submit the surrounding form when Enter selects the active option', async () => {
+      const user = userEvent.setup();
+      const submitForm = vi.fn((event: React.FormEvent) => event.preventDefault());
+      const props = defaultProps();
+      render(
+        <form onSubmit={submitForm}>
+          <DropdownSelect {...props} />
+          <button type="submit">Save</button>
+        </form>,
+      );
+      focusInput();
+
+      await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+
+      expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+      expect(submitForm).not.toHaveBeenCalled();
+    });
+
+    it('drops the active option once the search text changes', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          options={FIVE_OPTIONS}
+        />,
+      );
+      const input = focusInput();
+
+      await user.keyboard('Gam{ArrowDown}');
+      expect(activeOptionOf(input)).not.toBeNull();
+
+      await user.keyboard('m');
+
+      expect(activeOptionOf(input)).toBeNull();
+    });
+
+    it('moves between options from a row reached by Tab and marks only the focused row as active', async () => {
+      const user = userEvent.setup();
+      const props = { ...defaultProps(), options: FIVE_OPTIONS, enablePortalUsage: false, enableSearch: false };
+      render(<DropdownSelect {...props} />);
+      const input = focusInput();
+
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      await user.tab();
+      const rows = within(screen.getByRole('listbox')).getAllByRole('option');
+      expect(rows[0]).toHaveFocus();
+      expect(activeOptionOf(input)).toBe(rows[0].id);
+
+      await user.keyboard('{ArrowDown}');
+      expect(rows[1]).toHaveFocus();
+      expect(activeOptionOf(input)).toBe(rows[1].id);
+
+      await user.keyboard('{Enter}');
+
+      expect(props.handleChange).toHaveBeenCalledWith('opt-2');
+      expect(input).toHaveFocus();
+    });
+
+    it('drops the active option when ArrowUp leaves the first row reached by Tab for the field', async () => {
+      const user = userEvent.setup();
+      const props = { ...defaultProps(), options: FIVE_OPTIONS, enablePortalUsage: false, enableSearch: false };
+      render(<DropdownSelect {...props} />);
+      const input = focusInput();
+
+      await user.keyboard('{ArrowDown}');
+      await user.tab();
+      const rows = within(screen.getByRole('listbox')).getAllByRole('option');
+      expect(rows[0]).toHaveFocus();
+
+      await user.keyboard('{ArrowUp}');
+      expect(input).toHaveFocus();
+      expect(activeOptionOf(input)).toBeNull();
+
+      await user.keyboard('{Enter}');
+      expect(props.handleChange).not.toHaveBeenCalled();
+    });
+
+    it('does not submit the surrounding form when Enter opens the list', async () => {
+      const user = userEvent.setup();
+      const submitForm = vi.fn((event: React.FormEvent) => event.preventDefault());
+      render(
+        <form onSubmit={submitForm}>
+          <DropdownSelect {...defaultProps()} />
+          <button type="submit">Save</button>
+        </form>,
+      );
+      focusInput();
+
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      expect(submitForm).not.toHaveBeenCalled();
+    });
+
+    it('does not open the list when disabled', async () => {
+      const user = userEvent.setup();
+      render(
+        <DropdownSelect
+          {...defaultProps()}
+          disabled
+        />,
+      );
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      await user.keyboard('{Enter}');
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
   });
 
   describe('pressing Escape', () => {
@@ -953,7 +1785,7 @@ describe('DropdownSelect', () => {
           open
           onOpenChange={onOpenChange}
         >
-          <DialogContent>
+          <DialogContent closeLabel="Close">
             <DialogTitle>Title</DialogTitle>
             <DialogDescription>Description</DialogDescription>
             <DropdownSelect {...defaultProps()} />
@@ -964,7 +1796,7 @@ describe('DropdownSelect', () => {
     it('closes the open menu', async () => {
       const user = userEvent.setup();
       render(<DropdownSelect {...defaultProps()} />);
-      await user.click(screen.getByRole('combobox').querySelector('input'));
+      await user.click(screen.getByRole<HTMLInputElement>('combobox'));
 
       await user.keyboard('{Escape}');
 
@@ -975,7 +1807,7 @@ describe('DropdownSelect', () => {
       const user = userEvent.setup();
       const onOpenChange = vi.fn();
       renderInDialog(onOpenChange);
-      await user.click(screen.getByRole('combobox').querySelector('input'));
+      await user.click(screen.getByRole<HTMLInputElement>('combobox'));
 
       await user.keyboard('{Escape}');
 
@@ -987,7 +1819,7 @@ describe('DropdownSelect', () => {
       const user = userEvent.setup();
       const onOpenChange = vi.fn();
       renderInDialog(onOpenChange);
-      await user.click(screen.getByRole('combobox').querySelector('input'));
+      await user.click(screen.getByRole<HTMLInputElement>('combobox'));
       await user.keyboard('{Escape}');
 
       await user.keyboard('{Escape}');
@@ -1015,7 +1847,7 @@ describe('DropdownSelect', () => {
           placeholder="Raum wählen"
         />,
       );
-      const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+      const input = screen.getByRole<HTMLInputElement>('combobox');
 
       await focusAndSelect(input);
 
@@ -1026,7 +1858,7 @@ describe('DropdownSelect', () => {
 
     it('leaves no selected label text selected on the read-only trigger', async () => {
       render(<DropdownSelect {...defaultProps()} />);
-      const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+      const input = screen.getByRole<HTMLInputElement>('combobox');
 
       await focusAndSelect(input);
 
@@ -1041,7 +1873,7 @@ describe('DropdownSelect', () => {
           options={FIVE_OPTIONS}
         />,
       );
-      const input = screen.getByRole('combobox').querySelector('input') as HTMLInputElement;
+      const input = screen.getByRole<HTMLInputElement>('combobox');
       fireEvent.change(input, { target: { value: 'Al' } });
 
       act(() => {

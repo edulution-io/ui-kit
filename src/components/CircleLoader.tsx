@@ -4,7 +4,6 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-import { motion } from 'framer-motion';
 import cn from '../utils/cn';
 
 interface CircleLoaderProps {
@@ -23,21 +22,16 @@ const CircleLoader = ({
   forceLightMode = false,
 }: CircleLoaderProps) => (
   <div className={cn('relative box-border', height, width, className)}>
-    <motion.span
+    <span
+      data-edu-motion="essential"
       className={cn(
-        'absolute left-0 top-0 z-30 box-border block rounded-full border-4 border-t-4',
+        'absolute left-0 top-0 z-30 box-border block animate-spin rounded-full border-4 border-t-4',
         forceLightMode ? 'border-lightGrey border-t-primary' : 'border-accent border-t-primary',
         height,
         width,
       )}
-      animate={{ rotate: 360 }}
-      transition={{
-        loop: Infinity,
-        ease: 'linear',
-        duration: transitionDurationMS,
-      }}
       style={{
-        animation: `spin ${transitionDurationMS / 1000}s linear infinite`,
+        animationDuration: `${transitionDurationMS / 1000}s`,
       }}
     />
   </div>

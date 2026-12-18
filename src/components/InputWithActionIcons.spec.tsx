@@ -133,4 +133,27 @@ describe('InputWithActionIcons', () => {
 
     expect(screen.getByTestId('fa-icon-search')).toHaveClass('icon-red');
   });
+
+  it('keeps the same button, and its focus, when an action with an id swaps its icon', () => {
+    const { rerender } = render(
+      <InputWithActionIcons actionIcons={[{ id: 'toggle', icon: mockIcon, onClick: vi.fn() }]} />,
+    );
+    const button = screen.getByRole('button');
+    button.focus();
+
+    rerender(<InputWithActionIcons actionIcons={[{ id: 'toggle', icon: mockIcon2, onClick: vi.fn() }]} />);
+
+    expect(screen.getByRole('button')).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId('fa-icon-times')).toBeInTheDocument();
+  });
+
+  it('replaces the button when an action without an id swaps its icon, as before', () => {
+    const { rerender } = render(<InputWithActionIcons actionIcons={[{ icon: mockIcon, onClick: vi.fn() }]} />);
+    const button = screen.getByRole('button');
+
+    rerender(<InputWithActionIcons actionIcons={[{ icon: mockIcon2, onClick: vi.fn() }]} />);
+
+    expect(screen.getByRole('button')).not.toBe(button);
+  });
 });

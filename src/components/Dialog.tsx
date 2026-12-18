@@ -58,7 +58,7 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   showCloseButton?: boolean;
   variant?: 'primary' | 'secondary' | 'loadingSpinner';
-  closeLabel?: string;
+  closeLabel: string;
   overlayClassName?: string;
 }
 
@@ -69,7 +69,7 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
       children,
       showCloseButton = true,
       variant,
-      closeLabel = 'Close',
+      closeLabel,
       overlayClassName,
       onPointerDownOutside,
       ...props

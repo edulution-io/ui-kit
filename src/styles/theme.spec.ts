@@ -39,3 +39,17 @@ describe('liquid glass panel theme styles', () => {
     });
   });
 });
+
+describe('safe area theme styles', () => {
+  it('keeps the side safe-area padding more specific than Tailwind padding utilities', () => {
+    expect(themeCss).toMatch(
+      /html \.safe-area-inset-x \{\s*padding-left: env\(safe-area-inset-left\);\s*padding-right: env\(safe-area-inset-right\);\s*\}/,
+    );
+  });
+});
+
+describe('menu bar width cap', () => {
+  it('is set in rem, so the menu bar content grows with the text scale like the panel around it', () => {
+    expect(themeCss).toMatch(/--menubar-max-width: 18\.75rem;/);
+  });
+});
