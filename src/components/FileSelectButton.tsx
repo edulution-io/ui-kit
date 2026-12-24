@@ -17,6 +17,7 @@ type FileSelectButtonProps = {
   changeText?: React.ReactNode;
   labelClassName?: string;
   inputId?: string;
+  'aria-describedby'?: string;
 };
 
 const FileSelectButton = forwardRef<HTMLInputElement, FileSelectButtonProps>(
@@ -31,6 +32,7 @@ const FileSelectButton = forwardRef<HTMLInputElement, FileSelectButtonProps>(
       changeText = '',
       labelClassName = '',
       inputId,
+      'aria-describedby': ariaDescribedBy,
     },
     ref,
   ) => {
@@ -47,12 +49,14 @@ const FileSelectButton = forwardRef<HTMLInputElement, FileSelectButtonProps>(
           multiple={multiple}
           disabled={disabled}
           onChange={onChange}
-          className="sr-only"
+          aria-describedby={ariaDescribedBy}
+          className="peer sr-only"
         />
         <label
           htmlFor={id}
           className={cn(
             'flex w-full cursor-pointer items-center justify-center rounded-lg border bg-primary px-4 py-2 text-sm font-medium text-primary-foreground',
+            'peer-focus-visible:outline-none peer-focus-visible:ring-1 peer-focus-visible:ring-ring',
             disabled && 'cursor-not-allowed opacity-50',
             labelClassName,
           )}

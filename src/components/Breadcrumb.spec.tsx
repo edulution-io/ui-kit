@@ -27,16 +27,21 @@ import {
 } from './Breadcrumb';
 
 describe('Breadcrumb', () => {
-  it('renders a nav element with breadcrumb aria-label', () => {
-    render(<Breadcrumb data-testid="breadcrumb" />);
+  it('renders a nav element named after the label the caller passes', () => {
+    render(
+      <Breadcrumb
+        data-testid="breadcrumb"
+        aria-label="Ordnerpfad"
+      />,
+    );
     const nav = screen.getByTestId('breadcrumb');
     expect(nav.tagName).toBe('NAV');
-    expect(nav).toHaveAttribute('aria-label', 'breadcrumb');
+    expect(nav).toHaveAttribute('aria-label', 'Ordnerpfad');
   });
 
   it('renders a full breadcrumb trail', () => {
     render(
-      <Breadcrumb>
+      <Breadcrumb aria-label="Ordnerpfad">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink href="/">Home</BreadcrumbLink>
@@ -54,7 +59,7 @@ describe('Breadcrumb', () => {
 
   it('renders BreadcrumbPage with aria-current=page', () => {
     render(
-      <Breadcrumb>
+      <Breadcrumb aria-label="Ordnerpfad">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbPage>Current</BreadcrumbPage>

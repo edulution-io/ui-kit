@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom';
 import cn from '../utils/cn';
 import useEscapeCapture from '../hooks/useEscapeCapture';
 import { INPUT_BASE_CLASSES, VARIANT_COLORS } from '../constants/inputClassNames';
+import DROPDOWN_SELECT_KEYS from '../constants/dropdownSelectKeys';
+import IME_COMPOSITION_KEY_CODE from '../constants/imeCompositionKeyCode';
 
 const DROPDOWN_SELECT_CLASSES = `${INPUT_BASE_CLASSES} box-border truncate !pl-2.5 !pr-8 text-start placeholder:text-foreground`;
 
@@ -39,11 +41,12 @@ export interface DropdownSelectProps {
   enableSearch?: boolean;
   searchFromOptionCount?: number;
   enablePortalUsage?: boolean;
-  noResultsText?: string;
+  noResultsText: string;
   renderLabel?: (name: string) => string;
   renderOption?: (option: DropdownOptions, label: string) => React.ReactNode;
   groupOf?: (option: DropdownOptions) => string | undefined;
   maxMenuHeight?: number;
+  disabled?: boolean;
 }
 
 const OPTION_ROW_HEIGHT = 38.5;
@@ -68,26 +71,34 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
   enableSearch = true,
   searchFromOptionCount = DEFAULT_SEARCH_FROM_OPTION_COUNT,
   enablePortalUsage = true,
-  noResultsText = 'No results',
+  noResultsText,
   renderLabel = (name: string) => name,
   renderOption,
   groupOf,
   maxMenuHeight,
+  disabled = false,
 }: DropdownSelectProps) => {
   const searchEnabled = enableSearch && options.length >= searchFromOptionCount;
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const [activeOptionId, setActiveOptionId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
   const [openToTop, setOpenToTop] = useState(openToTopProp);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const hasWalkedOptionsRef = useRef(false);
   const listboxId = useId();
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
     setQuery('');
+    setActiveOptionId(null);
   }, []);
+
+  useEffect(() => {
+    if (disabled) closeMenu();
+  }, [disabled, closeMenu]);
 
   const resolvedMaxHeight = maxMenuHeight ?? MENU_MAX_HEIGHT;
 
@@ -180,10 +191,15 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
     });
   };
 
-  const openMenu = () => setIsOpen(true);
+  const openMenu = () => {
+    if (disabled) return;
+    setIsOpen(true);
+  };
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (disabled) return;
     setQuery(event.target.value);
+    setActiveOptionId(null);
     setIsOpen(true);
   };
 
@@ -201,10 +217,93 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
     closeMenu();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent, option: DropdownOptions) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+  const filteredOptionIndexes = useMemo(
+    () => new Map(filteredOptions.map((option, index) => [option, index])),
+    [filteredOptions],
+  );
+
+  const optionDomId = (option: DropdownOptions) => `${listboxId}-option-${filteredOptionIndexes.get(option)}`;
+
+  const activeOption = filteredOptions.find((option) => option.id === activeOptionId && !option.disabled);
+
+  const walkStartOptionId = query ? null : selectedVal;
+
+  const moveActiveOption = (step: number, fromOptionId = activeOptionId ?? walkStartOptionId) => {
+    const enabledOptions = filteredOptions.filter((option) => !option.disabled);
+    if (enabledOptions.length === 0) return;
+    const current = enabledOptions.findIndex((option) => option.id === fromOptionId);
+    const next = current === -1 ? 0 : Math.min(Math.max(current + step, 0), enabledOptions.length - 1);
+    hasWalkedOptionsRef.current = true;
+    setActiveOptionId(enabledOptions[next].id);
+  };
+
+  useEffect(() => {
+    if (!activeOption) return;
+    document.getElementById(optionDomId(activeOption))?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeOption, menuPosition.width]);
+
+  const getEnabledOptionRows = () =>
+    Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? []);
+
+  const moveFocusFromOption = (currentRow: HTMLElement, step: number) => {
+    const enabledRows = getEnabledOptionRows();
+    const targetRow = enabledRows[enabledRows.indexOf(currentRow) + step];
+    if (targetRow) {
+      targetRow.focus();
+      return;
+    }
+    if (step < 0) {
+      hasWalkedOptionsRef.current = false;
+      setActiveOptionId(null);
+      inputRef.current?.focus();
+    }
+  };
+
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const isImeComposing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === IME_COMPOSITION_KEY_CODE;
+    if (disabled || isImeComposing) return;
+
+    if (isOpen) {
+      if (event.key === DROPDOWN_SELECT_KEYS.ARROW_DOWN || event.key === DROPDOWN_SELECT_KEYS.ARROW_UP) {
+        event.preventDefault();
+        moveActiveOption(event.key === DROPDOWN_SELECT_KEYS.ARROW_DOWN ? 1 : -1);
+      }
+      const picksFromKey =
+        event.key === DROPDOWN_SELECT_KEYS.ENTER || (!searchEnabled && event.key === DROPDOWN_SELECT_KEYS.SPACE);
+      if (picksFromKey) {
+        event.preventDefault();
+        if (activeOption && hasWalkedOptionsRef.current) {
+          selectOption(activeOption);
+        } else {
+          closeMenu();
+        }
+      }
+      return;
+    }
+
+    const opensFromKey =
+      event.key === DROPDOWN_SELECT_KEYS.ARROW_DOWN ||
+      event.key === DROPDOWN_SELECT_KEYS.ARROW_UP ||
+      (!searchEnabled && (event.key === DROPDOWN_SELECT_KEYS.ENTER || event.key === DROPDOWN_SELECT_KEYS.SPACE));
+    if (!opensFromKey) return;
+
+    event.preventDefault();
+    openMenu();
+    hasWalkedOptionsRef.current = false;
+    setActiveOptionId(selectedVal);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>, option: DropdownOptions) => {
+    if (e.key === DROPDOWN_SELECT_KEYS.ENTER || e.key === DROPDOWN_SELECT_KEYS.SPACE) {
       e.preventDefault();
       selectOption(option);
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (e.key === DROPDOWN_SELECT_KEYS.ARROW_DOWN || e.key === DROPDOWN_SELECT_KEYS.ARROW_UP) {
+      e.preventDefault();
+      moveFocusFromOption(e.currentTarget, e.key === DROPDOWN_SELECT_KEYS.ARROW_DOWN ? 1 : -1);
     }
   };
 
@@ -250,23 +349,26 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
   const renderOptionRow = (option: DropdownOptions) => {
     const label = renderLabel(option.name);
     const selected = option.id === selectedVal;
+    const active = option.id === activeOption?.id;
     const classes = optionVariantClasses[variant];
 
     return (
       <div
         key={option.id}
+        id={optionDomId(option)}
         role="option"
         aria-selected={selected}
         aria-disabled={option.disabled || undefined}
         aria-label={label}
         tabIndex={option.disabled ? -1 : 0}
         onClick={option.disabled ? undefined : () => selectOption(option)}
+        onFocus={option.disabled ? undefined : () => setActiveOptionId(option.id)}
         onKeyDown={option.disabled ? undefined : (e) => handleKeyDown(e, option)}
         className={cn(
           'box-border block px-2.5 py-2',
           option.disabled
             ? 'cursor-not-allowed opacity-50'
-            : cn('cursor-pointer', selected ? classes.selected : classes.base),
+            : cn('cursor-pointer', selected ? classes.selected : classes.base, active && 'ring-1 ring-inset ring-ring'),
         )}
         title={label}
       >
@@ -354,24 +456,25 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
     <div
       className={cn('relative cursor-default', classname)}
       ref={dropdownRef}
-      role="combobox"
-      aria-expanded={isOpen}
-      aria-haspopup="listbox"
-      aria-controls={listboxId}
       onBlur={handleBlur}
     >
       <input
         ref={inputRef}
         type="text"
+        role="combobox"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-disabled={disabled || undefined}
         id={id}
         name={searchEnabled ? 'searchTerm' : undefined}
         value={searchEnabled ? query : selectedLabel || placeholder}
         placeholder={searchEnabled ? selectedLabel || placeholder : undefined}
         onChange={searchEnabled ? handleSearchChange : undefined}
         onClick={openMenu}
+        onKeyDown={handleInputKeyDown}
         onFocus={collapseDisplaySelection}
         readOnly={!searchEnabled}
-        disabled={options.length === 0}
+        disabled={disabled || options.length === 0}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid}
@@ -386,6 +489,7 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
         )}
         aria-autocomplete={searchEnabled ? 'list' : undefined}
         aria-controls={listboxId}
+        aria-activedescendant={isOpen && activeOption ? optionDomId(activeOption) : undefined}
       />
 
       <div

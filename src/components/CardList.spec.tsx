@@ -485,6 +485,7 @@ describe('CardList', () => {
   it('shows bulk action bar with zero count when no items are checked', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -516,6 +517,7 @@ describe('CardList', () => {
   it('shows bulk action bar with select-all checkbox when items are checked', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -534,6 +536,7 @@ describe('CardList', () => {
   it('shows bulk action bar with bulkActions even when neither onSelectAll nor onClearSelection is provided', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -568,6 +571,7 @@ describe('CardList', () => {
 
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -589,6 +593,7 @@ describe('CardList', () => {
 
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -606,6 +611,7 @@ describe('CardList', () => {
   it('does not consider list "all checked" when items array is empty', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={[]}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}

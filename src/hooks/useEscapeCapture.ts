@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import IME_COMPOSITION_KEY_CODE from '../constants/imeCompositionKeyCode';
 
 const useEscapeCapture = (isActive: boolean, onEscape: () => void): void => {
   const onEscapeRef = useRef(onEscape);
@@ -15,8 +16,9 @@ const useEscapeCapture = (isActive: boolean, onEscape: () => void): void => {
 
     const listener = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      event.preventDefault();
       event.stopImmediatePropagation();
+      if (event.isComposing || event.keyCode === IME_COMPOSITION_KEY_CODE) return;
+      event.preventDefault();
       onEscapeRef.current();
     };
 

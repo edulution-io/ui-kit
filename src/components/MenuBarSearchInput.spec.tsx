@@ -14,6 +14,7 @@ describe('MenuBarSearchInput', () => {
   it('renders a controlled input with the provided placeholder', () => {
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query=""
         onQueryChange={vi.fn()}
         placeholder="Search sections"
@@ -25,6 +26,7 @@ describe('MenuBarSearchInput', () => {
   it('reflects the controlled query value', () => {
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query="hello"
         onQueryChange={vi.fn()}
         placeholder="Search"
@@ -38,6 +40,7 @@ describe('MenuBarSearchInput', () => {
     const user = userEvent.setup();
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query=""
         onQueryChange={onQueryChange}
         placeholder="Search"
@@ -51,6 +54,7 @@ describe('MenuBarSearchInput', () => {
   it('hides the clear button when query is empty', () => {
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query=""
         onQueryChange={vi.fn()}
         placeholder="Search"
@@ -77,6 +81,7 @@ describe('MenuBarSearchInput', () => {
     const user = userEvent.setup();
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query="abc"
         onQueryChange={onQueryChange}
         onSubmit={onSubmit}
@@ -96,6 +101,7 @@ describe('MenuBarSearchInput', () => {
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions
       <div onKeyDown={parentKeyDown}>
         <MenuBarSearchInput
+          clearLabel="Clear"
           query="abc"
           onQueryChange={onQueryChange}
           placeholder="Search"
@@ -116,6 +122,7 @@ describe('MenuBarSearchInput', () => {
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions
       <div onKeyDown={parentKeyDown}>
         <MenuBarSearchInput
+          clearLabel="Clear"
           query=""
           onQueryChange={onQueryChange}
           placeholder="Search"
@@ -136,6 +143,7 @@ describe('MenuBarSearchInput', () => {
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions
       <div onKeyDown={parentKeyDown}>
         <MenuBarSearchInput
+          clearLabel="Clear"
           query="abc"
           onQueryChange={onQueryChange}
           placeholder="Search"
@@ -161,9 +169,10 @@ describe('MenuBarSearchInput', () => {
           open
           onOpenChange={onOpenChange}
         >
-          <DialogContent>
+          <DialogContent closeLabel="Close">
             <DialogTitle>Sections</DialogTitle>
             <MenuBarSearchInput
+              clearLabel="Clear"
               query={query}
               onQueryChange={setQuery}
               placeholder="Search"
@@ -190,6 +199,7 @@ describe('MenuBarSearchInput', () => {
     const user = userEvent.setup();
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query="  hello  "
         onQueryChange={vi.fn()}
         onSubmit={onSubmit}
@@ -207,6 +217,7 @@ describe('MenuBarSearchInput', () => {
     const user = userEvent.setup();
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query="   "
         onQueryChange={vi.fn()}
         onSubmit={onSubmit}
@@ -222,6 +233,7 @@ describe('MenuBarSearchInput', () => {
     const user = userEvent.setup();
     render(
       <MenuBarSearchInput
+        clearLabel="Clear"
         query="abc"
         onQueryChange={vi.fn()}
         placeholder="Search"

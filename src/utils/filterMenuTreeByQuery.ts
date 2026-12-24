@@ -11,14 +11,27 @@ export interface FilterMenuTreeResult {
   autoExpandIds: Set<string>;
 }
 
-const filterMenuTreeByQuery = (items: MenuBarConfigItem[], query: string): FilterMenuTreeResult => {
-  const trimmed = query.trim().toLocaleLowerCase();
+const FINAL_SIGMA = /ς/g;
+
+const normalize = (text: string): string => text.trim().toLocaleLowerCase().replace(FINAL_SIGMA, 'σ');
+
+export interface FilterMenuTreeOptions {
+  matchLeavesOnly?: boolean;
+}
+
+const filterMenuTreeByQuery = (
+  items: MenuBarConfigItem[],
+  query: string,
+  { matchLeavesOnly = false }: FilterMenuTreeOptions = {},
+): FilterMenuTreeResult => {
+  const trimmed = normalize(query);
   if (!trimmed) return { visibleItems: items, autoExpandIds: new Set() };
 
   const autoExpandIds = new Set<string>();
 
   const walk = (item: MenuBarConfigItem): MenuBarConfigItem | null => {
-    const selfMatches = item.label.toLocaleLowerCase().includes(trimmed);
+    const isLeaf = item.children === undefined;
+    const selfMatches = (isLeaf || !matchLeavesOnly) && normalize(item.label).includes(trimmed);
     if (selfMatches) {
       return item;
     }

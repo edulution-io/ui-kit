@@ -76,6 +76,24 @@ describe('useEscapeCapture', () => {
     expect(otherWindowListener).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['while composing', { isComposing: true }],
+    ['with the IME key code', { keyCode: 229 }],
+  ])(
+    'leaves the Escape that cancels an IME composition to the input method %s, away from the layers below',
+    (_case, composition) => {
+      const onEscape = vi.fn();
+      renderHook(() => useEscapeCapture(true, onEscape));
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...composition });
+      document.dispatchEvent(event);
+
+      expect(onEscape).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+      expect(documentListener).not.toHaveBeenCalled();
+    },
+  );
+
   it('ignores every other key', () => {
     const onEscape = vi.fn();
     renderHook(() => useEscapeCapture(true, onEscape));

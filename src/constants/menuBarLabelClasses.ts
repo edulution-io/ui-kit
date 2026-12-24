@@ -4,6 +4,6 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-const safeGetHours = (dateValue: unknown): number => (dateValue instanceof Date ? dateValue.getHours() : 0);
+const MENU_BAR_LABEL_CLASSES = 'line-clamp-2 whitespace-normal hyphens-auto break-words';
 
-export default safeGetHours;
+export default MENU_BAR_LABEL_CLASSES;

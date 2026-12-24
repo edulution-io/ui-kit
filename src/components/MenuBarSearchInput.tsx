@@ -12,14 +12,12 @@ import cn from '../utils/cn';
 import useEscapeCapture from '../hooks/useEscapeCapture';
 import { Input } from './Input';
 
-const DEFAULT_CLEAR_LABEL = 'Clear';
-
 export interface MenuBarSearchInputProps {
   query: string;
   onQueryChange: (query: string) => void;
   onSubmit?: (query: string) => void;
   placeholder: string;
-  clearLabel?: string;
+  clearLabel: string;
   className?: string;
 }
 
@@ -28,7 +26,7 @@ const MenuBarSearchInput: React.FC<MenuBarSearchInputProps> = ({
   onQueryChange,
   onSubmit,
   placeholder,
-  clearLabel = DEFAULT_CLEAR_LABEL,
+  clearLabel,
   className,
 }) => {
   const [isFocused, setIsFocused] = useState(false);

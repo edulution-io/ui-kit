@@ -4,20 +4,37 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
+import type { ReactNode } from 'react';
 import cn from '../utils/cn';
 
 interface TextPreviewProps {
-  content: string;
+  content?: string;
+  children?: ReactNode;
   className?: string;
   contentId?: string;
+  scrollLabel?: string;
+  'data-testid'?: string;
 }
 
-const TextPreview = ({ content, className, contentId }: TextPreviewProps) => (
+const TextPreview = ({
+  content,
+  children,
+  className,
+  contentId,
+  scrollLabel,
+  'data-testid': testId,
+}: TextPreviewProps) => (
   <pre
     id={contentId}
-    className={cn('whitespace-pre-wrap break-words p-2 font-mono', className)}
+    data-testid={testId}
+    className={cn(
+      'whitespace-pre-wrap break-words p-2 font-mono',
+      scrollLabel && 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+      className,
+    )}
+    {...(scrollLabel ? { role: 'region', 'aria-label': scrollLabel, tabIndex: 0 } : {})}
   >
-    {content}
+    {children ?? content}
   </pre>
 );
 
