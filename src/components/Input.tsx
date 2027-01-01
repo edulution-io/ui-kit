@@ -38,10 +38,15 @@ export type InputProps = React.InputHTMLAttributes<HTMLInputElement> &
     leftIcon?: IconDefinition;
     /** Called when the clear button is clicked. Shows an X button on the right when the input has a value. */
     onClear?: () => void;
+    /** Accessible name and tooltip of the clear button shown with `onClear`. */
+    clearLabel?: string;
   };
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type = 'text', variant, shouldTrim = false, onChange, icon, leftIcon, onClear, ...props }, ref) => {
+  (
+    { className, type = 'text', variant, shouldTrim = false, onChange, icon, leftIcon, onClear, clearLabel, ...props },
+    ref,
+  ) => {
     const [showPassword, setShowPassword] = useState(false);
     const isPassword = type === 'password';
     const hasValue = props.value !== undefined && props.value !== '';
@@ -126,6 +131,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <button
             type="button"
             onClick={onClear}
+            aria-label={clearLabel}
+            title={clearLabel}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
             <FontAwesomeIcon

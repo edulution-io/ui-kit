@@ -25,45 +25,54 @@ const DynamicEllipsis: React.FC<DynamicEllipsisProps> = ({ text, className = '' 
   useLayoutEffect(() => {
     const container = containerRef.current;
     const measurer = invisibleElementToMeasureRef.current;
-    if (!container || !measurer) return;
+    if (!container || !measurer) return undefined;
 
-    const computedStyle = getComputedStyle(container);
-    Object.assign(measurer.style, {
-      font: computedStyle.font,
-      letterSpacing: computedStyle.letterSpacing,
-      textTransform: computedStyle.textTransform,
-    });
+    const fitTextToContainer = () => {
+      const computedStyle = getComputedStyle(container);
+      Object.assign(measurer.style, {
+        font: computedStyle.font,
+        letterSpacing: computedStyle.letterSpacing,
+        textTransform: computedStyle.textTransform,
+      });
 
-    const availableWidth = container.clientWidth;
-    if (measureText(text) <= availableWidth) {
-      setTruncatedTextToDisplay(text);
-      return;
-    }
-
-    let left = 0;
-    let right = text.length;
-    while (left < right) {
-      const mid = Math.ceil((left + right) / 2);
-      const headCount = Math.ceil(mid / 2);
-      const tailCount = mid - headCount;
-      const candidate = `${text.slice(0, headCount)}…${text.slice(-tailCount)}`;
-      if (measureText(candidate) > availableWidth) {
-        right = mid - 1;
-      } else {
-        left = mid;
+      const availableWidth = container.clientWidth;
+      if (measureText(text) <= availableWidth) {
+        setTruncatedTextToDisplay(text);
+        return;
       }
-    }
 
-    const totalVisible = Math.min(left, text.length);
-    const removedCount = text.length - totalVisible;
-    if (removedCount <= 2) {
-      setTruncatedTextToDisplay(text);
-      return;
-    }
+      let left = 0;
+      let right = text.length;
+      while (left < right) {
+        const mid = Math.ceil((left + right) / 2);
+        const headCount = Math.ceil(mid / 2);
+        const tailCount = mid - headCount;
+        const candidate = `${text.slice(0, headCount)}…${text.slice(-tailCount)}`;
+        if (measureText(candidate) > availableWidth) {
+          right = mid - 1;
+        } else {
+          left = mid;
+        }
+      }
 
-    const head = Math.ceil(totalVisible / 2);
-    const tail = totalVisible - head;
-    setTruncatedTextToDisplay(`${text.slice(0, head)}…${text.slice(-tail)}`);
+      const totalVisible = Math.min(left, text.length);
+      const removedCount = text.length - totalVisible;
+      if (removedCount <= 2) {
+        setTruncatedTextToDisplay(text);
+        return;
+      }
+
+      const head = Math.ceil(totalVisible / 2);
+      const tail = totalVisible - head;
+      setTruncatedTextToDisplay(`${text.slice(0, head)}…${text.slice(-tail)}`);
+    };
+
+    fitTextToContainer();
+
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const resizeObserver = new ResizeObserver(fitTextToContainer);
+    resizeObserver.observe(container);
+    return () => resizeObserver.disconnect();
   }, [text, className]);
 
   return (

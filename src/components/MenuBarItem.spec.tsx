@@ -38,6 +38,9 @@ describe('MenuBarItem', () => {
     activeColorClass: 'bg-secondary',
     collapseLabel: 'Collapse',
     expandLabel: 'Expand',
+    backLabel: 'Back',
+    itemActionsLabel: 'Actions',
+    badgeLabel: (count: number) => `${count} ungelesen`,
     onItemClick: vi.fn(),
     onToggleExpand: vi.fn(),
   };
@@ -106,16 +109,19 @@ describe('MenuBarItem', () => {
       <MenuBarItem
         {...defaultProps}
         aggregateChildBadges
-        childItems={[{ id: 'child-1', label: 'Child 1', badge: 12 }]}
+        childItems={[
+          { id: 'child-1', label: 'Child 1', badge: 5 },
+          { id: 'child-2', label: 'Child 2', badge: 7 },
+        ]}
       />,
     );
-    const badge = screen.getAllByLabelText('12 unread')[0];
+    const badge = screen.getByLabelText('12 ungelesen');
     expect(badge.className).toContain('h-4');
     expect(badge.className).toContain('min-w-4');
     expect(badge.className).toContain('bg-accent');
     expect(badge.className).toContain('text-foreground');
     expect(badge.className).toContain('dark:text-primary-foreground');
-    expect(badge.className).toContain('text-[10px]');
+    expect(badge.className).toContain('text-2xs');
     expect(badge.className).toContain('font-medium');
   });
 
@@ -126,12 +132,13 @@ describe('MenuBarItem', () => {
         aggregateChildBadges
         childItems={[
           { id: 'inbox', label: 'Inbox', badge: 5 },
+          { id: 'drafts', label: 'Drafts', badge: 4 },
           { id: 'trash', label: 'Trash', badge: 7, excludeFromBadgeAggregation: true },
         ]}
       />,
     );
-    expect(screen.getAllByLabelText('5 unread')[0]).toBeTruthy();
-    expect(screen.queryByLabelText('12 unread')).toBeNull();
+    expect(screen.getByLabelText('9 ungelesen')).toBeInTheDocument();
+    expect(screen.queryByLabelText('16 ungelesen')).toBeNull();
   });
 
   it('renders an own badge for a childless item using the same subtle styling', () => {
@@ -141,10 +148,10 @@ describe('MenuBarItem', () => {
         badge={5}
       />,
     );
-    const badge = screen.getByLabelText('5 unread');
+    const badge = screen.getByLabelText('5 ungelesen');
     expect(badge.className).toContain('bg-accent');
     expect(badge.className).toContain('h-4');
-    expect(badge.className).toContain('text-[10px]');
+    expect(badge.className).toContain('text-2xs');
   });
 
   it('does not render an own badge once the item has children', () => {
@@ -155,7 +162,31 @@ describe('MenuBarItem', () => {
         childItems={[{ id: 'child-1', label: 'Child 1' }]}
       />,
     );
+    expect(screen.queryByLabelText('5 ungelesen')).toBeNull();
+  });
+
+  it('reads the badge with the label the caller builds from the count', () => {
+    render(
+      <MenuBarItem
+        {...defaultProps}
+        badge={5}
+        badgeLabel={(count) => `${count} non lus`}
+      />,
+    );
+    expect(screen.getByLabelText('5 non lus')).toBeInTheDocument();
     expect(screen.queryByLabelText('5 unread')).toBeNull();
+  });
+
+  it('names the children region after the item, without an English suffix', () => {
+    render(
+      <MenuBarItem
+        {...defaultProps}
+        label="Posteingang"
+        isExpanded
+        childItems={[{ id: 'child-1', label: 'Child 1', action: vi.fn() }]}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Posteingang' })).toBeInTheDocument();
   });
 
   it('shows expand button when has children', () => {

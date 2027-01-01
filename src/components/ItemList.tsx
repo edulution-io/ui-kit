@@ -55,7 +55,7 @@ const ItemList: React.FC<ItemListProps> = ({ items, layout = 'list' }) => {
   }
 
   return (
-    <ScrollArea className="mt-2 max-h-[218px] w-96 max-w-full overflow-y-auto rounded border p-2">
+    <ScrollArea className="mt-2 max-h-[218px] w-96 max-w-full overflow-y-auto rounded border border-border/60 p-2 dark:border-border">
       {items.map((item) => (
         <div
           key={item.id}

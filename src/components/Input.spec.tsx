@@ -302,6 +302,24 @@ describe('Input', () => {
       expect(wrapper.querySelector('button[type="button"]')).toBeInTheDocument();
     });
 
+    it('names the clear button with clearLabel, so a screen reader can announce it', async () => {
+      const user = userEvent.setup();
+      const onClear = vi.fn();
+      render(
+        <Input
+          value="hello"
+          onChange={() => {}}
+          onClear={onClear}
+          clearLabel="Filter leeren"
+          placeholder="named"
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Filter leeren' }));
+
+      expect(onClear).toHaveBeenCalledTimes(1);
+    });
+
     it('invokes onClear when the clear button is clicked', async () => {
       const user = userEvent.setup();
       const onClear = vi.fn();

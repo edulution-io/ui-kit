@@ -7,16 +7,24 @@
 import * as React from 'react';
 import cn from '../utils/cn';
 
-export type MenuBarLayoutProps = React.HTMLAttributes<HTMLDivElement> & {
+export type MenuBarLayoutProps = React.HTMLAttributes<HTMLElement> & {
   isOpen?: boolean;
   isDesktop: boolean;
 };
 
 const MenuBarLayout = React.forwardRef<HTMLDivElement, MenuBarLayoutProps>(
   ({ isOpen = false, isDesktop, className, children, ...props }, ref) => {
+    const navRef = React.useRef<HTMLElement>(null);
+    const isInert = Boolean(props.inert) || (!isDesktop && !isOpen);
+
+    React.useEffect(() => {
+      navRef.current?.toggleAttribute('inert', isInert);
+    });
+
     if (isDesktop) {
       return (
-        <aside
+        <nav
+          ref={navRef}
           className="relative flex h-full min-h-0"
           {...props}
         >
@@ -27,14 +35,15 @@ const MenuBarLayout = React.forwardRef<HTMLDivElement, MenuBarLayoutProps>(
               className,
             )}
           >
-            <div className="flex h-full min-h-0 max-w-[var(--menubar-max-width,300px)] flex-col">{children}</div>
+            <div className="flex h-full min-h-0 max-w-[var(--menubar-max-width,18.75rem)] flex-col">{children}</div>
           </div>
-        </aside>
+        </nav>
       );
     }
 
     return (
-      <div
+      <nav
+        ref={navRef}
         className={cn(
           'fixed left-0 top-0 z-50 h-full w-full transform transition-transform duration-300 ease-in-out',
           isOpen ? 'translate-x-0' : '-translate-x-full',
@@ -43,15 +52,16 @@ const MenuBarLayout = React.forwardRef<HTMLDivElement, MenuBarLayoutProps>(
       >
         <div
           ref={ref}
+          data-layout="drawer"
           className={cn(
-            'liquid-glass liquid-glass-overlay fixed left-0 h-full w-64 overflow-x-hidden !rounded-lg border-0',
-            'pt-[var(--mobile-top-bar-height,0px)]',
+            'liquid-glass liquid-glass-overlay fixed left-0 h-full w-[calc(16rem+env(safe-area-inset-left))] max-w-full overflow-x-hidden !rounded-lg border-0',
+            'pl-[env(safe-area-inset-left)] pt-[var(--mobile-top-bar-height,0px)]',
             className,
           )}
         >
-          <div className="flex h-full min-h-0 max-w-[var(--menubar-max-width,300px)] flex-col">{children}</div>
+          <div className="flex h-full min-h-0 max-w-[var(--menubar-max-width,18.75rem)] flex-col">{children}</div>
         </div>
-      </div>
+      </nav>
     );
   },
 );

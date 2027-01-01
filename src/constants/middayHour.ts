@@ -4,6 +4,6 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-const safeGetDate = (dateValue: unknown): Date => (dateValue instanceof Date ? new Date(dateValue) : new Date());
+const MIDDAY_HOUR = 12;
 
-export default safeGetDate;
+export default MIDDAY_HOUR;

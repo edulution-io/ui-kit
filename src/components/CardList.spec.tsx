@@ -216,6 +216,78 @@ describe('CardList', () => {
     expect(screen.getByText('OnlyTitle')).toBeInTheDocument();
   });
 
+  it('renders the search accessory below the search input', () => {
+    render(
+      <CardList<Item>
+        items={items}
+        keyExtractor={(i) => i.id}
+        renderItem={renderItem}
+        onSearch={vi.fn()}
+        searchPlaceholder="Suchen"
+        searchAccessory={<div data-testid="search-accessory">Filter</div>}
+      />,
+    );
+
+    const input = screen.getByPlaceholderText('Suchen');
+    const accessory = screen.getByTestId('search-accessory');
+    const elements = Array.from(document.querySelectorAll('input, [data-testid="search-accessory"]'));
+    expect(elements.indexOf(accessory)).toBeGreaterThan(elements.indexOf(input));
+  });
+
+  it('renders the search action in the row of the search input', () => {
+    render(
+      <CardList<Item>
+        items={items}
+        keyExtractor={(i) => i.id}
+        renderItem={renderItem}
+        onSearch={vi.fn()}
+        searchPlaceholder="Suchen"
+        searchAction={<button type="button">Filter</button>}
+      />,
+    );
+
+    const input = screen.getByPlaceholderText('Suchen');
+    const action = screen.getByRole('button', { name: 'Filter' });
+    expect(action.parentElement).toContainElement(input);
+  });
+
+  it('starts the search input with the current search without calling onSearch', () => {
+    const onSearch = vi.fn();
+    render(
+      <CardList<Item>
+        items={items}
+        keyExtractor={(i) => i.id}
+        renderItem={renderItem}
+        onSearch={onSearch}
+        searchPlaceholder="Suchen"
+        currentSearch="report"
+      />,
+    );
+
+    expect(screen.getByPlaceholderText('Suchen')).toHaveValue('report');
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it('follows the search when it changes outside the search input', () => {
+    const onSearch = vi.fn();
+    const renderWithSearch = (currentSearch: string) => (
+      <CardList<Item>
+        items={items}
+        keyExtractor={(i) => i.id}
+        renderItem={renderItem}
+        onSearch={onSearch}
+        searchPlaceholder="Suchen"
+        currentSearch={currentSearch}
+      />
+    );
+    const { rerender } = render(renderWithSearch('report'));
+
+    rerender(renderWithSearch(''));
+
+    expect(screen.getByPlaceholderText('Suchen')).toHaveValue('');
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
   it('does not render search input when onSearch is not provided', () => {
     render(
       <CardList<Item>
@@ -485,6 +557,7 @@ describe('CardList', () => {
   it('shows bulk action bar with zero count when no items are checked', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -516,6 +589,7 @@ describe('CardList', () => {
   it('shows bulk action bar with select-all checkbox when items are checked', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -534,6 +608,7 @@ describe('CardList', () => {
   it('shows bulk action bar with bulkActions even when neither onSelectAll nor onClearSelection is provided', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -568,6 +643,7 @@ describe('CardList', () => {
 
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -589,6 +665,7 @@ describe('CardList', () => {
 
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={items}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -606,6 +683,7 @@ describe('CardList', () => {
   it('does not consider list "all checked" when items array is empty', () => {
     render(
       <CardList<Item>
+        selectionLabel={(count) => `${count} selected`}
         items={[]}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
@@ -734,13 +812,12 @@ describe('CardList', () => {
       />,
     );
 
-    const scrollContainer = container.querySelector('.scrollbar-thin');
+    const scrollContainer = container.querySelector('.my-scroll');
     expect(scrollContainer).toBeInTheDocument();
-    expect(scrollContainer?.className).toContain('my-scroll');
     expect(scrollContainer?.className).toContain('overflow-auto');
   });
 
-  it('renders the scroll container with overflow-auto and scrollbar-thin', () => {
+  it('renders the scroll container with overflow-auto and a full-width scrollbar', () => {
     const { container } = render(
       <CardList<Item>
         items={items}
@@ -749,9 +826,9 @@ describe('CardList', () => {
       />,
     );
 
-    const scrollContainer = container.querySelector('.scrollbar-thin');
+    const scrollContainer = container.querySelector('.overflow-auto');
     expect(scrollContainer).toBeInTheDocument();
-    expect(scrollContainer?.className).toContain('overflow-auto');
+    expect(scrollContainer).not.toHaveClass('scrollbar-thin');
   });
 
   it('uses string keys via keyExtractor', () => {

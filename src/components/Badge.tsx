@@ -15,19 +15,38 @@ const badgeVariants = cva(
       variant: {
         default: 'border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80',
         secondary: 'border-transparent bg-accent hover:bg-secondary/80',
-        destructive: 'border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80',
+        destructive: 'border-transparent bg-colorDanger text-primary-foreground shadow',
         outline: 'text-foreground',
+      },
+      size: {
+        default: '',
+        sm: 'px-2 text-xs font-semibold',
       },
     },
     defaultVariants: {
       variant: 'default',
+      size: 'default',
     },
   },
 );
 
+const BADGE_HEIGHTS = {
+  default: 'h-[36px]',
+  sm: 'h-6',
+} as const;
+
+const WRAPPING_BADGE_HEIGHTS = {
+  default: 'h-auto min-h-[36px]',
+  sm: 'h-auto min-h-6',
+} as const;
+
 export type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
 
-export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+export type BadgeSize = keyof typeof BADGE_HEIGHTS;
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {
+  wrapText?: boolean;
+}
 
 const isText = (child: React.ReactNode): child is string | number =>
   typeof child === 'string' || typeof child === 'number';
@@ -39,15 +58,19 @@ const joinAdjacentText = (children: React.ReactNode): React.ReactNode[] =>
     return [...joined, child];
   }, []);
 
-const Badge = ({ className, variant, children, ...props }: BadgeProps) => (
+const Badge = ({ className, variant, size, wrapText = false, children, ...props }: BadgeProps) => (
   <div
-    className={cn(badgeVariants({ variant }), className, 'h-[36px]')}
+    className={cn(
+      badgeVariants({ variant, size }),
+      className,
+      (wrapText ? WRAPPING_BADGE_HEIGHTS : BADGE_HEIGHTS)[size ?? 'default'],
+    )}
     {...props}
   >
     {React.Children.map(joinAdjacentText(children), (child) =>
       isText(child) ? (
         <span
-          className="min-w-0 truncate"
+          className={cn('min-w-0', wrapText ? 'whitespace-normal break-words' : 'truncate', size === 'sm' && 'text-xs')}
           title={String(child)}
         >
           {child}

@@ -10,10 +10,11 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowsLeftRight, faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import cn from '../utils/cn';
 
-const Breadcrumb = React.forwardRef<HTMLElement, React.ComponentPropsWithoutRef<'nav'>>(({ ...props }, ref) => (
+type BreadcrumbProps = React.ComponentPropsWithoutRef<'nav'> & { 'aria-label': string };
+
+const Breadcrumb = React.forwardRef<HTMLElement, BreadcrumbProps>(({ ...props }, ref) => (
   <nav
     ref={ref}
-    aria-label="breadcrumb"
     {...props}
   />
 ));
@@ -99,7 +100,6 @@ const BreadcrumbEllipsis = ({ className, ...props }: React.ComponentProps<'span'
       icon={faArrowsLeftRight}
       className="h-4 w-4"
     />
-    <span className="sr-only">More</span>
   </span>
 );
 BreadcrumbEllipsis.displayName = 'BreadcrumbElipssis';

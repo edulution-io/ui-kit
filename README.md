@@ -50,31 +50,31 @@ export default {
 
 ## CSS Variables
 
-The library uses CSS variables for theming. Define these in your global CSS:
+The library uses CSS variables for theming. Define them as space-separated RGB channels (`R G B`, no `#` and no `rgb()`), because the Tailwind preset reads them as `rgb(var(--token) / <alpha-value>)`. Define these in your global CSS:
 
 ```css
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
-  --primary: #0a0a0a;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #0a0a0a;
-  --destructive: #ef4444;
-  --destructive-foreground: #fafafa;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #f4f4f5;
-  --accent-foreground: #0a0a0a;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #0a0a0a;
+  --background: 255 255 255;
+  --foreground: 10 10 10;
+  --primary: 10 10 10;
+  --primary-foreground: 250 250 250;
+  --secondary: 244 244 245;
+  --secondary-foreground: 10 10 10;
+  --destructive: 239 68 68;
+  --destructive-foreground: 250 250 250;
+  --muted: 244 244 245;
+  --muted-foreground: 113 113 122;
+  --accent: 244 244 245;
+  --accent-foreground: 10 10 10;
+  --border: 51 51 51;
+  --input: 228 228 231;
+  --ring: 10 10 10;
   --radius: 0.5rem;
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #fafafa;
+  --background: 10 10 10;
+  --foreground: 250 250 250;
   /* ... define dark mode variables */
 }
 ```

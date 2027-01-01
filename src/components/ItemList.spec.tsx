@@ -18,8 +18,38 @@ vi.mock('./ScrollArea', () => ({
 }));
 
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import ItemList from './ItemList';
+
+const themeCss = readFileSync(resolve(__dirname, '../styles/theme.css'), 'utf-8');
+
+const readToken = (selectorPattern: RegExp, token: string): number[] => {
+  const block = themeCss.match(selectorPattern)?.[1] ?? '';
+  const value = block.match(new RegExp(`--${token}:\\s*(\\d+) (\\d+) (\\d+);`));
+  return value ? [Number(value[1]), Number(value[2]), Number(value[3])] : [];
+};
+
+const luminance = (channels: number[]) => {
+  const [r, g, b] = channels.map((channel) => {
+    const normalized = channel / 255;
+    return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const contrast = (first: number[], second: number[]) => {
+  const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+const blend = (foreground: number[], background: number[], alpha: number) =>
+  foreground.map((channel, index) => channel * alpha + background[index] * (1 - alpha));
+
+const DARK_THEME_BLOCK = /:root,\s*\.dark\s*\{([^}]*)\}/;
+const LIGHT_THEME_BLOCK = /\n\.light\s*\{([^}]*)\}/;
+const MINIMUM_NON_TEXT_CONTRAST = 3;
 
 describe('ItemList', () => {
   beforeEach(() => {
@@ -93,5 +123,29 @@ describe('ItemList', () => {
 
     expect(screen.queryByTestId('scroll-area')).not.toBeInTheDocument();
     expect(screen.getByText('solo.txt')).toBeInTheDocument();
+  });
+
+  it('draws a frame whose colour reaches 3:1 against the background in the light and in the dark theme', () => {
+    render(
+      <ItemList
+        items={[
+          { id: '1', name: 'First' },
+          { id: '2', name: 'Second' },
+        ]}
+      />,
+    );
+
+    const frameClasses = screen.getByTestId('scroll-area').className.split(' ');
+    const lightAlpha = Number(frameClasses.find((name) => /^border-border\/\d+$/.test(name))?.split('/')[1]) / 100;
+    expect(frameClasses).toContain('border');
+    expect(frameClasses).toContain('dark:border-border');
+
+    const lightBackground = readToken(LIGHT_THEME_BLOCK, 'background');
+    const lightFrame = blend(readToken(LIGHT_THEME_BLOCK, 'border'), lightBackground, lightAlpha);
+    const darkFrame = readToken(DARK_THEME_BLOCK, 'border');
+    const darkBackground = readToken(DARK_THEME_BLOCK, 'background');
+
+    expect(contrast(lightFrame, lightBackground)).toBeGreaterThanOrEqual(MINIMUM_NON_TEXT_CONTRAST);
+    expect(contrast(darkFrame, darkBackground)).toBeGreaterThanOrEqual(MINIMUM_NON_TEXT_CONTRAST);
   });
 });

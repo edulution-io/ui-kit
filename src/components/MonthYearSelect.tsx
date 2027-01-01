@@ -52,7 +52,7 @@ const MonthYearSelect: React.FC<MonthYearSelectProps> = ({ label, ariaLabel, opt
           />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="max-h-60 overflow-y-auto">
+      <DropdownMenuContent className="max-h-60 overflow-y-auto scrollbar-thin">
         {options.map((option) => (
           <DropdownMenuItem
             key={option.value}

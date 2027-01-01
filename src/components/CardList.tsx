@@ -10,6 +10,7 @@ import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import cn from '../utils/cn';
 import { Input } from './Input';
 import Checkbox from './Checkbox';
+import PaneHeaderRow from './PaneHeaderRow';
 
 const SEARCH_DEBOUNCE_MS = 500;
 
@@ -36,7 +37,7 @@ export interface CardListHeader {
 }
 
 /** Props for the CardList component. */
-export interface CardListProps<T> {
+interface CardListBaseProps<T> {
   /** Array of items to display. */
   items: T[];
   /** Unique key extractor for each item. */
@@ -47,10 +48,16 @@ export interface CardListProps<T> {
   header?: CardListHeader;
   /** Placeholder text for the search input. */
   searchPlaceholder?: string;
+  /** The search the list currently shows. The search input starts with it and follows it when it changes elsewhere. */
+  currentSearch?: string;
   /** Called with debounced search query when user types in the search input. */
   onSearch?: (query: string) => void;
   /** Search debounce delay in milliseconds. Defaults to 500ms. */
   searchDebounceMs?: number;
+  /** Content rendered below the search input, such as filters that refine the search. */
+  searchAccessory?: React.ReactNode;
+  /** Content rendered next to the search input, such as a button that opens search filters. */
+  searchAction?: React.ReactNode;
   /** Called when the user scrolls to the bottom of the list. Use for infinite scroll / pagination. */
   onLoadMore?: () => void;
   /** Whether more items are currently being loaded. Disables onLoadMore while true. */
@@ -67,19 +74,30 @@ export interface CardListProps<T> {
   checkedItemKeys?: (string | number)[];
   /** Called when an item's checkbox state changes. */
   onItemCheckChange?: (key: string | number) => void;
-  /** Called when select-all checkbox changes. */
-  onSelectAll?: () => void;
   /** Called to clear all selections. */
   onClearSelection?: () => void;
-  /** Content rendered in the bulk action bar. */
-  bulkActions?: React.ReactNode;
-  /** Renders the selection counter label. Receives the current checked count. Defaults to `${count} selected`. */
-  selectionLabel?: (count: number) => string;
   /** Additional CSS class for the root container. */
   className?: string;
   /** Additional CSS class for the scroll container. */
   scrollClassName?: string;
 }
+
+type CardListSelectionProps =
+  | {
+      onSelectAll?: undefined;
+      bulkActions?: undefined;
+      selectionLabel?: undefined;
+    }
+  | {
+      /** Called when select-all checkbox changes. */
+      onSelectAll?: () => void;
+      /** Content rendered in the bulk action bar. */
+      bulkActions?: React.ReactNode;
+      /** Renders the selection counter label in the bulk action bar. Receives the current checked count. Pass a translated string. */
+      selectionLabel: (count: number) => string;
+    };
+
+export type CardListProps<T> = CardListBaseProps<T> & CardListSelectionProps;
 
 /**
  * A generic, scrollable card list with built-in search, infinite scroll, and multi-select support.
@@ -110,7 +128,10 @@ const CardList = <T,>({
   renderItem,
   header,
   searchPlaceholder,
+  currentSearch,
   onSearch,
+  searchAccessory,
+  searchAction,
   searchDebounceMs = SEARCH_DEBOUNCE_MS,
   onLoadMore,
   isLoading = false,
@@ -127,7 +148,7 @@ const CardList = <T,>({
   className,
   scrollClassName,
 }: CardListProps<T>) => {
-  const [localSearch, setLocalSearch] = useState('');
+  const [localSearch, setLocalSearch] = useState(currentSearch ?? '');
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -145,6 +166,12 @@ const CardList = <T,>({
     },
     [onSearch, searchDebounceMs],
   );
+
+  useEffect(() => {
+    if (currentSearch === undefined) return;
+    clearTimeout(debounceRef.current);
+    setLocalSearch(currentSearch);
+  }, [currentSearch]);
 
   useEffect(() => () => clearTimeout(debounceRef.current), []);
 
@@ -170,29 +197,35 @@ const CardList = <T,>({
   return (
     <div className={cn('flex h-full flex-col', className)}>
       {header && (
-        <div className="flex h-14 items-center justify-between border-b border-accent-light px-4">
+        <PaneHeaderRow>
           <div className="min-w-0 flex-1">
             {header.title && <h2 className="truncate text-base font-semibold text-foreground">{header.title}</h2>}
             {header.subtitle && <span className="block truncate text-xs text-muted-foreground">{header.subtitle}</span>}
           </div>
           {header.actions && <div className="ml-2 shrink-0">{header.actions}</div>}
-        </div>
+        </PaneHeaderRow>
       )}
 
       {onSearch && (
         <div className="px-4 py-2">
-          <Input
-            value={localSearch}
-            onChange={handleSearchChange}
-            placeholder={searchPlaceholder}
-            leftIcon={faSearch}
-            onClear={() => {
-              clearTimeout(debounceRef.current);
-              setLocalSearch('');
-              onSearch('');
-            }}
-            className="h-9"
-          />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Input
+                value={localSearch}
+                onChange={handleSearchChange}
+                placeholder={searchPlaceholder}
+                leftIcon={faSearch}
+                onClear={() => {
+                  clearTimeout(debounceRef.current);
+                  setLocalSearch('');
+                  onSearch('');
+                }}
+                className="h-9"
+              />
+            </div>
+            {searchAction}
+          </div>
+          {searchAccessory}
         </div>
       )}
 
@@ -204,14 +237,12 @@ const CardList = <T,>({
               onCheckedChange={() => (allChecked ? onClearSelection?.() : onSelectAll())}
             />
           )}
-          <span className="text-xs text-muted-foreground">
-            {selectionLabel ? selectionLabel(checkedItemKeys.length) : `${checkedItemKeys.length} selected`}
-          </span>
+          <span className="text-xs text-muted-foreground">{selectionLabel?.(checkedItemKeys.length)}</span>
           {bulkActions && <div className="ml-auto">{bulkActions}</div>}
         </div>
       )}
 
-      <div className={cn('relative flex-1 overflow-auto scrollbar-thin [scrollbar-gutter:stable]', scrollClassName)}>
+      <div className={cn('relative flex-1 overflow-auto [scrollbar-gutter:stable]', scrollClassName)}>
         <div className="flex flex-col">
           {items.map((item) => {
             const key = keyExtractor(item);

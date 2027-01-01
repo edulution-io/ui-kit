@@ -4,7 +4,7 @@
  * See LICENSE and LICENSES/ in the project root for the full license terms.
  */
 
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import DynamicEllipsis from './DynamicEllipsis';
 
 describe('DynamicEllipsis', () => {
@@ -52,5 +52,66 @@ describe('DynamicEllipsis', () => {
     const { container } = render(<DynamicEllipsis text="Default" />);
     const visibleDiv = container.querySelector('div') as HTMLElement;
     expect(visibleDiv.className).toContain('overflow-hidden');
+  });
+
+  describe('when its size changes after the first measurement', () => {
+    const CHARACTER_WIDTH_PX = 10;
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const disconnectResizeObserver = vi.fn();
+    let containerWidthPx = 0;
+
+    beforeEach(() => {
+      resizeCallbacks.length = 0;
+      disconnectResizeObserver.mockClear();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: ResizeObserverCallback) {
+            resizeCallbacks.push(callback);
+          }
+
+          observe = vi.fn();
+
+          disconnect = disconnectResizeObserver;
+
+          unobserve = vi.fn();
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => containerWidthPx);
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function measure(this: HTMLElement) {
+        return { width: (this.textContent?.length ?? 0) * CHARACTER_WIDTH_PX } as DOMRect;
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const triggerResize = () =>
+      act(() => {
+        resizeCallbacks.forEach((callback) => callback([], {} as ResizeObserver));
+      });
+
+    it('measures again, so a label cut while the text was larger shows in full once it fits', () => {
+      containerWidthPx = 50;
+      const { container } = render(<DynamicEllipsis text="Dashboard" />);
+      const visibleDiv = container.querySelector('div') as HTMLElement;
+      expect(visibleDiv.textContent).not.toBe('Dashboard');
+
+      containerWidthPx = 200;
+      triggerResize();
+
+      expect(visibleDiv.textContent).toBe('Dashboard');
+    });
+
+    it('stops observing when it unmounts', () => {
+      containerWidthPx = 200;
+      const { unmount } = render(<DynamicEllipsis text="Dashboard" />);
+
+      unmount();
+
+      expect(disconnectResizeObserver).toHaveBeenCalledTimes(1);
+    });
   });
 });

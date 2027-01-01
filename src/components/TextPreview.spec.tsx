@@ -49,4 +49,54 @@ describe('TextPreview', () => {
     expect(pre).toBeInTheDocument();
     expect(pre?.textContent).toBe('');
   });
+
+  it('is a named region in the tab order when a scroll label is given', () => {
+    render(
+      <TextPreview
+        content="boot log"
+        scrollLabel="Boot log"
+      />,
+    );
+
+    expect(screen.getByRole('region', { name: 'Boot log' })).toHaveAttribute('tabindex', '0');
+  });
+
+  it('stays out of the tab order without a scroll label', () => {
+    const { container } = render(<TextPreview content="boot log" />);
+
+    const pre = container.querySelector('pre');
+    expect(pre).not.toHaveAttribute('tabindex');
+    expect(pre).not.toHaveAttribute('role');
+  });
+
+  it('forwards data-testid onto the pre element', () => {
+    render(
+      <TextPreview
+        content="boot log"
+        data-testid="boot-log-content"
+      />,
+    );
+
+    expect(screen.getByTestId('boot-log-content').tagName).toBe('PRE');
+  });
+
+  it('renders children in place of content inside the same pre element', () => {
+    const { container } = render(
+      <TextPreview className="custom-class">
+        <span>farbig</span> rest
+      </TextPreview>,
+    );
+
+    const pre = container.querySelector('pre');
+    expect(pre?.querySelector('span')?.textContent).toBe('farbig');
+    expect(pre?.textContent).toBe('farbig rest');
+    expect(pre?.className).toContain('whitespace-pre-wrap');
+    expect(pre?.className).toContain('custom-class');
+  });
+
+  it('renders no test id when none is given', () => {
+    const { container } = render(<TextPreview content="boot log" />);
+
+    expect(container.querySelector('pre')).not.toHaveAttribute('data-testid');
+  });
 });

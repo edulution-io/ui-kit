@@ -155,7 +155,7 @@ describe('SheetContent', () => {
   it('renders children and close button by default', () => {
     render(
       <Sheet>
-        <SheetContent>
+        <SheetContent closeLabel="Close">
           <p>Panel content</p>
         </SheetContent>
       </Sheet>,
@@ -168,7 +168,10 @@ describe('SheetContent', () => {
   it('hides close button when showCloseButton is false', () => {
     render(
       <Sheet>
-        <SheetContent showCloseButton={false}>
+        <SheetContent
+          closeLabel="Close"
+          showCloseButton={false}
+        >
           <p>No close</p>
         </SheetContent>
       </Sheet>,
@@ -184,24 +187,18 @@ describe('SheetContent', () => {
         </SheetContent>
       </Sheet>,
     );
-    expect(screen.getByText('Schließen')).toBeInTheDocument();
-  });
-
-  it('renders default closeLabel when not provided', () => {
-    render(
-      <Sheet>
-        <SheetContent>
-          <p>Content</p>
-        </SheetContent>
-      </Sheet>,
-    );
-    expect(screen.getByText('Close')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
   });
 
   it('applies primary variant classes', () => {
     render(
       <Sheet>
-        <SheetContent variant="primary">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          variant="primary"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     const content = screen.getByTestId('sheet-content');
@@ -213,7 +210,12 @@ describe('SheetContent', () => {
   it('applies secondary variant classes', () => {
     render(
       <Sheet>
-        <SheetContent variant="secondary">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          variant="secondary"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     const content = screen.getByTestId('sheet-content');
@@ -224,7 +226,12 @@ describe('SheetContent', () => {
   it('applies close button styling for primary variant', () => {
     render(
       <Sheet>
-        <SheetContent variant="primary">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          variant="primary"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     const closeBtn = screen.getByTestId('sheet-close');
@@ -234,17 +241,41 @@ describe('SheetContent', () => {
   it('applies close button styling for secondary variant', () => {
     render(
       <Sheet>
-        <SheetContent variant="secondary">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          variant="secondary"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     const closeBtn = screen.getByTestId('sheet-close');
     expect(closeBtn.className).toContain('text-foreground');
   });
 
+  it('keeps the content and the close button clear of the side safe areas', () => {
+    render(
+      <Sheet>
+        <SheetContent closeLabel="Close">Content</SheetContent>
+      </Sheet>,
+    );
+
+    expect(screen.getByTestId('sheet-content')).toHaveClass(
+      'pl-[max(1.5rem,env(safe-area-inset-left))]',
+      'pr-[max(1.5rem,env(safe-area-inset-right))]',
+    );
+    expect(screen.getByTestId('sheet-close')).toHaveClass('right-[max(1rem,env(safe-area-inset-right))]');
+  });
+
   it('applies side=top classes', () => {
     render(
       <Sheet>
-        <SheetContent side="top">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          side="top"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-content').className).toContain('inset-x-0');
@@ -254,7 +285,12 @@ describe('SheetContent', () => {
   it('applies side=bottom classes', () => {
     render(
       <Sheet>
-        <SheetContent side="bottom">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          side="bottom"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-content').className).toContain('bottom-0');
@@ -263,7 +299,12 @@ describe('SheetContent', () => {
   it('applies side=left classes', () => {
     render(
       <Sheet>
-        <SheetContent side="left">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          side="left"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-content').className).toContain('left-0');
@@ -272,7 +313,7 @@ describe('SheetContent', () => {
   it('applies default side=right classes', () => {
     render(
       <Sheet>
-        <SheetContent>Content</SheetContent>
+        <SheetContent closeLabel="Close">Content</SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-content').className).toContain('right-0');
@@ -281,7 +322,12 @@ describe('SheetContent', () => {
   it('passes overlayClassName to SheetOverlay', () => {
     render(
       <Sheet>
-        <SheetContent overlayClassName="custom-overlay">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          overlayClassName="custom-overlay"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-overlay').className).toContain('custom-overlay');
@@ -291,7 +337,12 @@ describe('SheetContent', () => {
     const ref = createRef<HTMLDivElement>();
     render(
       <Sheet>
-        <SheetContent ref={ref}>Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          ref={ref}
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
@@ -300,7 +351,12 @@ describe('SheetContent', () => {
   it('merges custom className', () => {
     render(
       <Sheet>
-        <SheetContent className="custom-sheet">Content</SheetContent>
+        <SheetContent
+          closeLabel="Close"
+          className="custom-sheet"
+        >
+          Content
+        </SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-content').className).toContain('custom-sheet');
@@ -309,7 +365,7 @@ describe('SheetContent', () => {
   it('renders portal and overlay', () => {
     render(
       <Sheet>
-        <SheetContent>Content</SheetContent>
+        <SheetContent closeLabel="Close">Content</SheetContent>
       </Sheet>,
     );
     expect(screen.getByTestId('sheet-portal')).toBeInTheDocument();

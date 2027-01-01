@@ -73,6 +73,13 @@ describe('filterMenuTreeByQuery', () => {
     expect(filterMenuTreeByQuery(items, 'AlPhAzUlU').visibleItems).toHaveLength(1);
   });
 
+  it('matches a Greek sigma typed in capitals against a word-final sigma in the label', () => {
+    const items = [makeItem('a', 'Μαθηματικος')];
+    expect(filterMenuTreeByQuery(items, 'ΜΑΘΗΜΑΤΙΚΟΣ').visibleItems).toHaveLength(1);
+    expect(filterMenuTreeByQuery(items, 'ΚΟΣ').visibleItems).toHaveLength(1);
+    expect(filterMenuTreeByQuery([makeItem('b', 'ΜΑΘΗΜΑΤΙΚΟΣ')], 'μαθηματικοσ').visibleItems).toHaveLength(1);
+  });
+
   it('matches substrings in the middle of labels', () => {
     const items = [makeItem('a', 'My Great Settings')];
     const result = filterMenuTreeByQuery(items, 'great');
@@ -109,5 +116,29 @@ describe('filterMenuTreeByQuery', () => {
     const result = filterMenuTreeByQuery(items, 'apple');
     expect(result.visibleItems[0].children).toBe(children);
     expect(result.autoExpandIds.size).toBe(0);
+  });
+
+  describe('matchLeavesOnly', () => {
+    const tree = () => [
+      makeItem('sec', 'Meine Kalender', [makeItem('c-1', 'Alpha'), makeItem('c-2', 'Kalender Beta')]),
+      makeItem('empty', 'Kalender leer', []),
+    ];
+
+    it('does not match a parent by its own label', () => {
+      const result = filterMenuTreeByQuery(tree(), 'meine', { matchLeavesOnly: true });
+      expect(result.visibleItems).toHaveLength(0);
+    });
+
+    it('shows only the matching children under their parent and expands it', () => {
+      const result = filterMenuTreeByQuery(tree(), 'kalender', { matchLeavesOnly: true });
+      expect(result.visibleItems).toHaveLength(1);
+      expect(result.visibleItems[0].children?.map((child) => child.id)).toEqual(['c-2']);
+      expect(result.autoExpandIds.has('sec')).toBe(true);
+    });
+
+    it('still matches a parent by its label by default', () => {
+      const result = filterMenuTreeByQuery(tree(), 'meine');
+      expect(result.visibleItems.map((item) => item.id)).toEqual(['sec']);
+    });
   });
 });

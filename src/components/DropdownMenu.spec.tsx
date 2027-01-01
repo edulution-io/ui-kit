@@ -15,7 +15,8 @@ vi.mock('@fortawesome/react-fontawesome', () => ({
   ),
 }));
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   DropdownMenu,
@@ -27,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from './DropdownMenu';
+import { Dialog, DialogContent, DialogTitle } from './Dialog';
 
 const firePenPointerDown = (element: Element) => {
   const event = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
@@ -308,5 +310,150 @@ describe('DropdownMenu', () => {
     fireEvent.click(item);
 
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+const CLOSING_ANIMATION = 'closing';
+
+const simulateClosingAnimation = () => {
+  const readStyles = window.getComputedStyle.bind(window);
+  vi.stubGlobal('CSS', { ...window.CSS, escape: (value: string) => value });
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudoElement) => {
+    const styles = readStyles(element, pseudoElement);
+    if (element.getAttribute('role') !== 'menu') return styles;
+    return new Proxy(styles, {
+      get: (target, property) => {
+        if (property === 'animationName') {
+          return element.getAttribute('data-state') === 'closed' ? CLOSING_ANIMATION : 'none';
+        }
+        const value = Reflect.get(target, property) as unknown;
+        return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+      },
+    });
+  });
+};
+
+const endClosingAnimation = async (menu: HTMLElement) => {
+  const animationEnd = new Event('animationend', { bubbles: true });
+  Object.defineProperty(animationEnd, 'animationName', { value: CLOSING_ANIMATION });
+  fireEvent(menu, animationEnd);
+  await waitFor(() => expect(menu).not.toBeInTheDocument());
+  await act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 20);
+      }),
+  );
+};
+
+const MenuOpeningDialog = () => {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger>Create</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem onClick={() => setIsDialogOpen(true)}>New event</DropdownMenuItem>
+          <DropdownMenuItem>Nothing</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={isDialogOpen}>
+        <DialogContent
+          closeLabel="Close"
+          aria-describedby={undefined}
+        >
+          <DialogTitle>Event</DialogTitle>
+          <input aria-label="Title" />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
+describe('DropdownMenu focus after its closing animation', () => {
+  beforeEach(simulateClosingAnimation);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the text typed into a dialog an item opened while the menu was still closing', async () => {
+    const user = userEvent.setup();
+    render(<MenuOpeningDialog />);
+
+    await user.click(screen.getByText('Create'));
+    const menu = screen.getByRole('menu');
+    await user.click(screen.getByText('New event'));
+    const title = screen.getByLabelText('Title');
+    title.focus();
+    await user.keyboard('AB');
+    expect(menu).toBeInTheDocument();
+    await endClosingAnimation(menu);
+    await user.keyboard('CD');
+
+    expect(title).toHaveFocus();
+    expect(title).toHaveValue('ABCD');
+  });
+
+  it('returns focus to the trigger when nothing else has taken it', async () => {
+    const user = userEvent.setup();
+    render(<MenuOpeningDialog />);
+
+    await user.click(screen.getByText('Create'));
+    const menu = screen.getByRole('menu');
+    await user.click(screen.getByText('Nothing'));
+    await endClosingAnimation(menu);
+
+    expect(screen.getByText('Create')).toHaveFocus();
+  });
+
+  it('runs the handler the consumer passed for the closing focus', async () => {
+    const user = userEvent.setup();
+    const onCloseAutoFocus = vi.fn((event: Event) => event.preventDefault());
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Create</DropdownMenuTrigger>
+        <DropdownMenuContent onCloseAutoFocus={onCloseAutoFocus}>
+          <DropdownMenuItem>Nothing</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    await user.click(screen.getByText('Create'));
+    const menu = screen.getByRole('menu');
+    await user.click(screen.getByText('Nothing'));
+    await endClosingAnimation(menu);
+
+    expect(onCloseAutoFocus).toHaveBeenCalledOnce();
+    expect(screen.getByText('Create')).not.toHaveFocus();
+  });
+
+  it('returns focus to the trigger of a non-modal menu on Escape after an earlier close by clicking a field', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger>Create</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>Nothing</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input aria-label="Search" />
+      </>,
+    );
+
+    await user.click(screen.getByText('Create'));
+    const firstMenu = screen.getByRole('menu');
+    await user.click(screen.getByLabelText('Search'));
+    await endClosingAnimation(firstMenu);
+    expect(screen.getByLabelText('Search')).toHaveFocus();
+
+    await user.click(screen.getByText('Create'));
+    const secondMenu = screen.getByRole('menu');
+    await user.keyboard('{Escape}');
+    await endClosingAnimation(secondMenu);
+
+    expect(screen.getByText('Create')).toHaveFocus();
   });
 });

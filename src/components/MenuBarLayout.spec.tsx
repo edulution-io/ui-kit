@@ -27,7 +27,7 @@ describe('MenuBarLayout', () => {
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
   });
 
-  it('renders as aside in desktop mode', () => {
+  it('renders as a navigation landmark in desktop mode', () => {
     render(
       <MenuBarLayout
         isDesktop
@@ -36,8 +36,8 @@ describe('MenuBarLayout', () => {
         Desktop
       </MenuBarLayout>,
     );
-    const aside = screen.getByText('Desktop').closest('aside');
-    expect(aside).toBeInTheDocument();
+    const navigation = screen.getByText('Desktop').closest('nav');
+    expect(navigation).toBeInTheDocument();
   });
 
   it('uses the plain liquid glass surface of the app sidebar in desktop mode', () => {
@@ -64,8 +64,7 @@ describe('MenuBarLayout', () => {
         Mobile
       </MenuBarLayout>,
     );
-    const aside = screen.getByText('Mobile').closest('aside');
-    expect(aside).not.toBeInTheDocument();
+    expect(screen.getByText('Mobile').closest('nav')).toHaveClass('fixed');
   });
 
   it('applies translate-x-0 when mobile drawer is open', () => {
@@ -97,6 +96,39 @@ describe('MenuBarLayout', () => {
     expect(ref.current).not.toHaveClass('liquid-glass-panel');
   });
 
+  it('widens the mobile drawer by the left safe area and keeps its content clear of it', () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <MenuBarLayout
+        ref={ref}
+        isDesktop={false}
+      >
+        Mobile
+      </MenuBarLayout>,
+    );
+    expect(ref.current).toHaveClass('w-[calc(16rem+env(safe-area-inset-left))]', 'pl-[env(safe-area-inset-left)]');
+  });
+
+  it('caps the mobile drawer at the width it is slid out by, so a large text scale leaves none of it on screen when closed', () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <MenuBarLayout
+        ref={ref}
+        isDesktop={false}
+        isOpen={false}
+      >
+        Closed
+      </MenuBarLayout>,
+    );
+    expect(ref.current).toHaveClass('max-w-full');
+  });
+
+  it.each([true, false])('caps its content in rem without the theme variable (isDesktop: %s)', (isDesktop) => {
+    render(<MenuBarLayout isDesktop={isDesktop}>Capped</MenuBarLayout>);
+
+    expect(screen.getByText('Capped')).toHaveClass('max-w-[var(--menubar-max-width,18.75rem)]');
+  });
+
   it('applies -translate-x-full when mobile drawer is closed', () => {
     const { container } = render(
       <MenuBarLayout
@@ -108,6 +140,110 @@ describe('MenuBarLayout', () => {
     );
     const wrapper = container.firstChild as HTMLElement;
     expect(wrapper.className).toContain('-translate-x-full');
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    'keeps the mobile drawer out of reach of screen readers and the keyboard while closed (open: %s)',
+    (isOpen, inert) => {
+      render(
+        <MenuBarLayout
+          isDesktop={false}
+          isOpen={isOpen}
+        >
+          Drawer
+        </MenuBarLayout>,
+      );
+
+      expect(screen.getByText('Drawer').closest('nav')?.hasAttribute('inert')).toBe(inert);
+    },
+  );
+
+  it('updates the drawer when it opens and closes again', () => {
+    const { rerender } = render(<MenuBarLayout isDesktop={false}>Drawer</MenuBarLayout>);
+    const drawer = () => screen.getByText('Drawer').closest('nav');
+
+    rerender(
+      <MenuBarLayout
+        isDesktop={false}
+        isOpen
+      >
+        Drawer
+      </MenuBarLayout>,
+    );
+    expect(drawer()?.hasAttribute('inert')).toBe(false);
+
+    rerender(<MenuBarLayout isDesktop={false}>Drawer</MenuBarLayout>);
+    expect(drawer()?.hasAttribute('inert')).toBe(true);
+  });
+
+  it('keeps the closed drawer out of reach after switching from the desktop layout', () => {
+    const { rerender } = render(<MenuBarLayout isDesktop>Drawer</MenuBarLayout>);
+
+    rerender(<MenuBarLayout isDesktop={false}>Drawer</MenuBarLayout>);
+
+    expect(screen.getByText('Drawer').closest('nav')?.hasAttribute('inert')).toBe(true);
+  });
+
+  it.each([true, false])(
+    'keeps the desktop menu usable after any number of switches from the drawer (open: %s)',
+    (isOpen) => {
+      const layout = (isDesktop: boolean) => (
+        <MenuBarLayout
+          isDesktop={isDesktop}
+          isOpen={isOpen}
+        >
+          Menu
+        </MenuBarLayout>
+      );
+      const { rerender } = render(layout(true));
+      const menu = () => screen.getByText('Menu').closest('nav');
+
+      [false, true, false, true].forEach((isDesktop) => {
+        rerender(layout(isDesktop));
+        expect(menu()?.hasAttribute('inert')).toBe(!isDesktop && !isOpen);
+      });
+    },
+  );
+
+  it('keeps a menu the consumer made inert out of reach across a layout switch', () => {
+    const layout = (isDesktop: boolean) => (
+      <MenuBarLayout
+        isDesktop={isDesktop}
+        inert
+      >
+        Menu
+      </MenuBarLayout>
+    );
+    const { rerender } = render(layout(false));
+
+    rerender(layout(true));
+
+    expect(screen.getByText('Menu').closest('nav')?.hasAttribute('inert')).toBe(true);
+  });
+
+  it('keeps the closed drawer out of reach after the consumer lifts its own inert', () => {
+    const { rerender } = render(
+      <MenuBarLayout
+        isDesktop={false}
+        inert
+      >
+        Menu
+      </MenuBarLayout>,
+    );
+
+    rerender(
+      <MenuBarLayout
+        isDesktop={false}
+        inert={false}
+      >
+        Menu
+      </MenuBarLayout>,
+    );
+
+    expect(screen.getByText('Menu').closest('nav')?.hasAttribute('inert')).toBe(true);
   });
 
   it('merges custom className', () => {

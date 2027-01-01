@@ -145,6 +145,12 @@ describe('CommandList', () => {
     expect(screen.getByText('list content')).toBeInTheDocument();
   });
 
+  it('keeps the thin scrollbar on the compact result list', () => {
+    render(<CommandList>list content</CommandList>);
+    expect(screen.getByTestId('cmdk-list')).toHaveClass('overflow-y-auto');
+    expect(screen.getByTestId('cmdk-list')).toHaveClass('scrollbar-thin');
+  });
+
   it('merges custom className', () => {
     render(<CommandList className="custom-list" />);
     expect(screen.getByTestId('cmdk-list').className).toContain('custom-list');
